@@ -859,6 +859,26 @@ def main() -> None:
         expect(admin_gate.status_code == 303, "admin desk should still ask for a sign-in")
         expect("/login" in admin_gate.headers["location"], admin_gate.headers["location"])
 
+        become_guest(client)
+        client.post(
+            "/cart/add",
+            data={
+                "lang": "en",
+                "delivery_date": day,
+                "product_id": str(product_id),
+                "quantity": "2",
+                "next": f"/?date={day}&lang=en",
+            },
+            follow_redirects=False,
+        )
+        filled = client.get(f"/?date={day}&lang=en")
+        expect('class="cart-count">2<' in filled.text, "guest cart should hold two loaves")
+        client.post("/logout", data={"lang": "en"}, follow_redirects=False)
+        become_guest(client)
+        after_switch = client.get("/cart?lang=en")
+        expect("Browse this week's bake" in after_switch.text, "cart must not follow another user")
+        expect('class="cart-count">2<' not in after_switch.text, "previous user's cart count leaked")
+
     print("order flow ok")
 
 

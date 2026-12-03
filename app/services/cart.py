@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import Request, Response
 
 from app.i18n import t
-from app.services.auth import _session_epoch, _sign, _unsign
+from app.services.auth import _session_epoch, _sign, _unsign, session_user_id
 from app.services.errors import CheckoutError
 from app.services.variants import VARIANTS, offers_version
 
@@ -112,10 +112,23 @@ def read_cart(request: Request) -> Cart:
     epoch, sep, rest = raw.partition(":")
     if sep != ":" or epoch != _session_epoch() or not rest:
         return empty_cart()
+    current_uid = session_user_id(request)
+    owner_part, sep2, cart_body = rest.partition(":")
+    if sep2 != ":":
+        return empty_cart()
+    if owner_part.isdigit():
+        cookie_uid = int(owner_part)
+        if current_uid is None or cookie_uid != current_uid:
+            return empty_cart()
+    elif current_uid is not None:
+        # Legacy cookie (delivery date in first segment) — ignore for signed-in users.
+        return empty_cart()
+    else:
+        cart_body = rest
     found: list[tuple[date, dict[LineKey, int]]] = []
     # One Friday is stored as "date:id=qty". A challah version is "id@vegan=qty".
     # Older multi-Friday cookies used "date|id=qty;date|id=qty" and are folded in.
-    chunks = [rest] if "|" not in rest and rest.count(":") == 1 else rest.split(";")
+    chunks = [cart_body] if "|" not in cart_body and cart_body.count(":") == 1 else cart_body.split(";")
     for chunk in chunks:
         if "|" in chunk:
             date_part, mark, items_part = chunk.partition("|")
@@ -141,16 +154,18 @@ def read_cart(request: Request) -> Cart:
     return Cart(found[-1][0], totals_from_lines(merged), merged)
 
 
-def write_cart(response: Response, cart: Cart) -> None:
+def write_cart(response: Response, cart: Cart, user_id: int | None = None) -> None:
     lines = {key: qty for key, qty in cart.lines.items() if qty > 0}
-    if cart.delivery_date is None or not lines:
+    if user_id is None or cart.delivery_date is None or not lines:
         clear_cart(response)
         return
     parts = []
     for product_id, variant in sorted(lines):
         token = f"{product_id}@{variant}" if variant else str(product_id)
         parts.append(f"{token}={lines[(product_id, variant)]}")
-    payload = f"{_session_epoch()}:{cart.delivery_date.isoformat()}:{','.join(parts)}"
+    payload = (
+        f"{_session_epoch()}:{user_id}:{cart.delivery_date.isoformat()}:{','.join(parts)}"
+    )
     response.set_cookie(
         CART_COOKIE,
         _sign(payload),

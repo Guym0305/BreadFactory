@@ -1115,7 +1115,7 @@ async def add_to_cart(request: Request, db: Session = Depends(get_db)):
         _return_path(form.get("next"), "added", {"added_product": str(product_id)}),
         status_code=303,
     )
-    write_cart(response, cart)
+    write_cart(response, cart, user.id if user else None)
     return response
 
 
@@ -1150,7 +1150,7 @@ async def choose_delivery(request: Request, db: Session = Depends(get_db)):
             user=user,
         )
     response = RedirectResponse(redirect_path("/cart"), status_code=303)
-    write_cart(response, Cart(day, dict(cart.quantities), dict(cart.lines)))
+    write_cart(response, Cart(day, dict(cart.quantities), dict(cart.lines)), user.id if user else None)
     return response
 
 
@@ -1177,7 +1177,7 @@ async def update_cart(request: Request, db: Session = Depends(get_db)):
             user=user,
         )
     response = RedirectResponse(redirect_path("/cart"), status_code=303)
-    write_cart(response, Cart(day if quantities else None, quantities, lines))
+    write_cart(response, Cart(day if quantities else None, quantities, lines), user.id if user else None)
     return response
 
 
@@ -1214,7 +1214,7 @@ async def remove_from_cart(request: Request, db: Session = Depends(get_db)):
             user=user,
         )
     response = RedirectResponse(redirect_path("/cart"), status_code=303)
-    write_cart(response, Cart(day if quantities else None, quantities, lines))
+    write_cart(response, Cart(day if quantities else None, quantities, lines), user.id if user else None)
     return response
 
 
@@ -1351,7 +1351,7 @@ async def reorder(request: Request, order_number: str, db: Session = Depends(get
         return _render_orders(request, db, user, error=exc.message, status_code=exc.status_code)
     query = "reordered=1&skipped=1" if skipped else "reordered=1"
     response = RedirectResponse(redirect_path(f"/cart?{query}"), status_code=303)
-    write_cart(response, Cart(day, quantities, lines))
+    write_cart(response, Cart(day, quantities, lines), user.id)
     return response
 
 
