@@ -21,7 +21,7 @@ Copy `.env.example` to `.env` when you have Grow credentials. With `GROW_API_KEY
 
 | Variable | Purpose |
 | :--- | :--- |
-| `DATABASE_URL` | Local default is SQLite (`sqlite:///./data/bakery.db`). On Cloud Run use Cloud SQL PostgreSQL (see below). |
+| `DATABASE_URL` | Local default is SQLite (`sqlite:///./data/bakery.db`). Production uses Neon PostgreSQL (see below). |
 | `PUBLIC_BASE_URL` | Public origin Grow uses for success, failure, and webhook URLs. |
 | `SLOT_CAPACITY` | Loaves available on each bake morning. Default 20. |
 | `SESSION_SECRET` | Signs the login session cookie. |
@@ -32,36 +32,34 @@ Copy `.env.example` to `.env` when you have Grow credentials. With `GROW_API_KEY
 | `GROW_API_URL` | Payment-session endpoint. Default follows `TECH_DESIGN.md`. |
 | `GROW_WEBHOOK_SECRET` | HMAC-SHA256 secret. The raw webhook body must match `X-Grow-Signature`. Required once `GROW_API_KEY` is set. |
 
-## Cloud SQL (PostgreSQL) on Cloud Run
+## Neon PostgreSQL (production)
 
-Local development and tests keep SQLite. Production should use Cloud SQL so users and orders survive redeploys. No Cloud SQL Proxy binary is required in the image when using the Cloud Run connector.
+Local development and tests keep SQLite. Production uses [Neon](https://neon.tech) so users and orders survive redeploys. The app uses SQLAlchemy with **psycopg 3** (`postgresql+psycopg://` URLs).
 
-Cloud SQL **PostgreSQL** instance (already created):
+### One-time Neon CLI setup
 
-```text
-bread-factory-514112:me-west1:breadfactory
+```bash
+npm i -g neon@latest   # or: npx neon@latest
+neon login
+neon init -y --org-id YOUR_ORG --project-id YOUR_PROJECT --branch production --services postgres
+neon deploy           # writes DATABASE_URL into .env.local
 ```
 
-1. On the instance: **Databases** → create database `bakery` (if missing).
-2. On the instance: **Users** → create a Postgres user + password (or use the one you already set).
-3. Cloud Run → your service → **Edit & deploy new revision**:
-   - **Connections** → add Cloud SQL: `bread-factory-514112:me-west1:breadfactory`
-   - Runtime service account needs **Cloud SQL Client**
-   - **Variables** → set:
+### Cloud Run
 
-```text
-DATABASE_URL=postgresql+psycopg://USER:PASSWORD@/bakery?host=/cloudsql/bread-factory-514112:me-west1:breadfactory
-```
+1. In the Neon console, copy the **pooled** connection string for the `production` branch.
+2. Cloud Run → your service → **Variables** (or Secret Manager):
+   - `DATABASE_URL` = pooled URL with scheme `postgresql+psycopg://` and `?sslmode=require`
+   - Optional: `DATABASE_URL_UNPOOLED` for Alembic migrations at startup
+3. Remove any Cloud SQL instance attachment from the service (not required for Neon).
 
-Replace `USER` and `PASSWORD` with that Postgres user. Deploy. On startup Alembic creates the tables.
-
-Existing local `data/bakery.db` (and any prior `/tmp` SQLite on Cloud Run) is not copied to Cloud SQL automatically.
+On startup, Alembic creates tables. Existing `data/bakery.db` is not copied to Neon automatically.
 
 ### After deploy — persistence check
 
 1. Register a user or place an order on the live service.
 2. Redeploy the same or a new revision.
-3. Confirm the user/order is still present. If data vanishes, the service is still on ephemeral SQLite or the Cloud SQL connection/env is wrong.
+3. Confirm the user/order is still present. If data vanishes, the service is still on ephemeral SQLite or `DATABASE_URL` is wrong/missing.
 
 ## Tests
 

@@ -16,6 +16,7 @@ for suffix in ("", "-wal", "-shm"):
         candidate.unlink()
 
 os.environ["DATABASE_URL"] = "sqlite:///./data/test-checkout.db"
+os.environ["DATABASE_URL_UNPOOLED"] = ""
 os.environ["SLOT_CAPACITY"] = "2"
 os.environ["GROW_API_KEY"] = ""
 os.environ["GROW_WEBHOOK_SECRET"] = ""
@@ -23,6 +24,10 @@ os.environ["PUBLIC_BASE_URL"] = "http://127.0.0.1:8000"
 os.environ["SESSION_SECRET"] = "test-session-secret"
 os.environ["ADMIN_USERNAME"] = "Admin"
 os.environ["ADMIN_PASSWORD"] = "Admin"
+
+from app.config import get_settings
+
+get_settings.cache_clear()
 
 from fastapi.testclient import TestClient
 

@@ -1,15 +1,25 @@
 import os
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _normalize_postgres_url(url: str) -> str:
+    """SQLAlchemy needs the psycopg driver; Neon CLI emits postgresql:// URLs."""
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    return url
+
+
 class Settings(BaseSettings):
-    # Local: sqlite:///./data/bakery.db
-    # Cloud SQL instance bread-factory-514112:me-west1:breadfactory (Cloud Run Unix socket):
-    # postgresql+psycopg://USER:PASSWORD@/bakery?host=/cloudsql/bread-factory-514112:me-west1:breadfactory
+    # Local default: sqlite:///./data/bakery.db
+    # Neon (`neon deploy` → .env.local): DATABASE_URL (pooled), DATABASE_URL_UNPOOLED (migrations)
+    # e.g. postgresql+psycopg://USER:PASS@ep-....neon.tech/neondb?sslmode=require
     database_url: str = "sqlite:///./data/bakery.db"
-    cloud_sql_instance: str = "bread-factory-514112:me-west1:breadfactory"
+    database_url_unpooled: str = ""
     public_base_url: str = "http://127.0.0.1:8000"
     slot_capacity: int = 20
     payment_hold_minutes: int = 30
@@ -24,7 +34,26 @@ class Settings(BaseSettings):
     grow_api_url: str = "https://api.grow.co.il/v1/page/create"
     grow_webhook_secret: str = ""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(".env", ".env.local"),
+        extra="ignore",
+    )
+
+    @field_validator("database_url", "database_url_unpooled", mode="before")
+    @classmethod
+    def _normalize_db_url(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip():
+            return _normalize_postgres_url(value.strip())
+        return value
+
+    @property
+    def migration_database_url(self) -> str:
+        if self.database_url.startswith("sqlite:"):
+            return self.database_url
+        unpooled = self.database_url_unpooled.strip()
+        if unpooled:
+            return unpooled
+        return self.database_url
 
     @property
     def grow_enabled(self) -> bool:

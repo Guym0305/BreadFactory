@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/start.mjs",
+    "test:postgres": "node scripts/run-python.mjs scripts/test_postgres.py"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.16",
+    "@neon/env": "^2.1.19"
+  }
+}

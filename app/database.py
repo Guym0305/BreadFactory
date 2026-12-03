@@ -34,7 +34,7 @@ if _is_sqlite(settings.database_url):
     connect_args["check_same_thread"] = False
     engine_kwargs["poolclass"] = NullPool
 else:
-    # Cloud Run: small pool; connections are short-lived per request.
+    # Postgres (Neon pooled URL on Cloud Run / production): modest connection pool.
     engine_kwargs["pool_size"] = 5
     engine_kwargs["max_overflow"] = 5
 

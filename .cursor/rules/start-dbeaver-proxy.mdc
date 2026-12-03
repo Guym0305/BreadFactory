@@ -1,0 +1,23 @@
+---
+description: When the user says Start DBeaver Proxy, run the Cloud SQL Auth Proxy
+alwaysApply: true
+---
+
+# Start DBeaver Proxy
+
+When the user message is or contains **Start DBeaver Proxy** or **start DBEAVER proxy** (any capitalization), that message is the request to start the local Cloud SQL Auth Proxy for DBeaver. Do it in this chat. Do not ask for a second confirmation.
+
+1. From the project root (`C:\Cursor Projects\Bread Factory`), find the service-account key file matching `bread-factory-*.json`. If none exists, stop and tell the user to place a Cloud SQL Client key JSON in the project root.
+2. If a proxy is already listening on `127.0.0.1:5433`, report that it is already running and stop.
+3. Otherwise start the proxy in the background (keep the terminal open):
+
+```powershell
+& ".\tools\cloud-sql-proxy.exe" --credentials-file "<absolute-path-to-bread-factory-*.json>" --address 127.0.0.1 --port 5433 "bread-factory-514112:me-west1:breadfactory"
+```
+
+4. Wait until the log shows `ready for new connections` (or report the error). Then tell the user DBeaver settings: Host `127.0.0.1`, Port `5433`, Database `bakery`, Username `Admin`, SSL off.
+
+Notes:
+- Use port **5433** (not 5432); 5432 is often blocked on this Windows machine.
+- Never commit, print, or paste the contents of the JSON key file.
+- Do not install or re-download the proxy unless `tools\cloud-sql-proxy.exe` is missing.

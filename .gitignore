@@ -11,3 +11,6 @@ Catalog.doc.mht
 Catalog.doc_files/
 tools/
 bread-factory-*.json
+.neon
+node_modules/
+.env.local

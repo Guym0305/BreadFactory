@@ -34,8 +34,7 @@ def run_migrations() -> None:
         logger.exception("Database migration failed (%s): %s", target, root_exc)
         raise RuntimeError(
             f"Cannot connect for migrations ({target}). "
-            "On Cloud Run check: Cloud SQL connection attached, "
-            "DATABASE_URL user/password/db name, database 'bakery' exists, "
-            "and the runtime SA has Cloud SQL Client. "
+            "Check DATABASE_URL / DATABASE_URL_UNPOOLED (Neon: run `neon deploy`), "
+            "sslmode=require, and network access to the host. "
             f"Driver error: {root_exc}"
         ) from exc
