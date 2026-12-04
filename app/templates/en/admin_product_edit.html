@@ -1,19 +1,19 @@
 {% extends "en/base.html" %}
-{% block title %}Edit product · Admin · לחם בהר{% endblock %}
+{% block title %}{% if creating %}New product{% else %}Edit product{% endif %} · Admin · לחם בהר{% endblock %}
 {% block body_class %}is-admin{% endblock %}
 
 {% block content %}
   {% set form = saved if saved else {} %}
   <section class="shell confirm admin-desk">
     <p class="kicker">Admin</p>
-    <h1>Edit product</h1>
+    <h1>{% if creating %}New product{% else %}Edit product{% endif %}</h1>
     {% if notice %}
       <p class="banner banner-welcome" role="status">Saved.</p>
     {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
-    <form class="admin-form" method="post" action="/admin/products/{{ product.id }}">
+    <form class="admin-form" method="post" action="{% if creating %}/admin/products{% else %}/admin/products/{{ product.id }}{% endif %}">
       <input type="hidden" name="lang" value="en">
       <label>
         <span>Name (English)</span>
@@ -41,11 +41,11 @@
       </label>
       <label>
         <span>Price (₪)</span>
-        <input name="price" required value="{{ form.get('price', '%.2f'|format(product.price)) }}">
+        <input name="price" required value="{{ form.get('price', '' if creating else '%.2f'|format(product.price)) }}">
       </label>
       <label>
         <span>Fermentation hours</span>
-        <input name="fermentation_hours" value="{{ form.get('fermentation_hours', product.fermentation_hours or 0) }}">
+        <input name="fermentation_hours" value="{{ form.get('fermentation_hours', '' if creating else (product.fermentation_hours or 0)) }}">
       </label>
       <label>
         <span>Image URL</span>
@@ -67,8 +67,14 @@
         <input type="checkbox" name="is_active" value="1" {% if form.get('is_active', product.is_active) %}checked{% endif %}>
         <span>Active on the storefront</span>
       </label>
-      <button class="pay-button" type="submit">Save product</button>
+      <button class="pay-button" type="submit">{% if creating %}Add product{% else %}Save product{% endif %}</button>
     </form>
+    {% if not creating %}
+      <form class="product-delete" method="post" action="/admin/products/{{ product.id }}/delete" onsubmit="return confirm('Delete this product? It will leave the menu.');">
+        <input type="hidden" name="lang" value="en">
+        <button class="guest-button" type="submit">Delete product</button>
+      </form>
+    {% endif %}
     <p><a class="guest-button" href="/admin/update-content?lang=en">Back to products</a></p>
   </section>
 {% endblock %}

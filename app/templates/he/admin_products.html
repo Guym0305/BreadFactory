@@ -6,9 +6,26 @@
   <section class="shell confirm admin-desk">
     <p class="kicker">ניהול</p>
     <h1>מוצרים ותוכן</h1>
-    {% if notice %}
+    {% if notice == "deleted" %}
+      <p class="banner banner-welcome" role="status">המוצר הוסר מהתפריט.</p>
+    {% elif notice == "capacity" %}
+      <p class="banner banner-welcome" role="status">המכסה עודכנה.</p>
+    {% elif notice == "saved" %}
       <p class="banner banner-welcome" role="status">נשמר.</p>
     {% endif %}
+    {% if error %}
+      <p class="banner banner-error" role="alert">{{ error }}</p>
+    {% endif %}
+    <form class="admin-form" id="capacity" method="post" action="/admin/capacity">
+      <input type="hidden" name="lang" value="he">
+      <label>
+        <span>מכסה שבועית</span>
+        <input name="slot_capacity" inputmode="numeric" required value="{{ capacity_input }}">
+      </label>
+      <p class="admin-muted">נתפסו {{ reserved }} מתוך {{ capacity }} למשלוח הקרוב. נספרים רק מוצרים שבהם «מכסה כללית» היא כן.</p>
+      <button class="pay-button print-list" type="submit">שמירת המכסה</button>
+    </form>
+    <p class="sheet-switch"><a href="/admin/products/new?lang=he">מוצר חדש</a></p>
     <div class="admin-table-wrap">
       <table class="admin-table">
         <thead>
@@ -31,7 +48,13 @@
               <td>{% if product.counts_toward_capacity %}כן{% else %}לא{% endif %}</td>
               <td>{% if product.is_frozen %}כן{% else %}לא{% endif %}</td>
               <td>{% if product.is_active %}כן{% else %}לא{% endif %}</td>
-              <td><a href="/admin/products/{{ product.id }}?lang=he">עריכה</a></td>
+              <td class="product-actions">
+                <a href="/admin/products/{{ product.id }}?lang=he">עריכה</a>
+                <form method="post" action="/admin/products/{{ product.id }}/delete" onsubmit="return confirm('למחוק את המוצר? הוא יוסר מהתפריט.');">
+                  <input type="hidden" name="lang" value="he">
+                  <button class="text-button" type="submit">מחיקה</button>
+                </form>
+              </td>
             </tr>
           {% else %}
             <tr><td colspan="7">אין מוצרים עדיין.</td></tr>

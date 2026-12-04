@@ -11,7 +11,9 @@
       <a class="guest-button" href="/login?lang=he">יצירת חשבון</a>
     {% else %}
       <p class="lede">הפרטים האלה ייכנסו לסל בביקור הבא. שם המשתמש: {{ current_user.username }}.</p>
-      {% if notice %}
+      {% if notice == "password" %}
+        <p class="banner banner-welcome" role="status">הסיסמה עודכנה.</p>
+      {% elif notice == "saved" %}
         <p class="banner banner-welcome" role="status">הפרטים עודכנו.</p>
       {% endif %}
       {% if error %}
@@ -92,6 +94,26 @@
           })();
         </script>
         <button class="pay-button" type="submit">עדכון הפרטים</button>
+      </form>
+      <form class="login-card account-password" action="/account/password" method="post">
+        <h2>שינוי סיסמה</h2>
+        {% if password_error %}
+          <p class="banner banner-error" role="alert">{{ password_error }}</p>
+        {% endif %}
+        <input type="hidden" name="lang" value="he">
+        <label>
+          <span>סיסמה נוכחית</span>
+          <input name="current_password" type="password" required maxlength="100" autocomplete="current-password">
+        </label>
+        <label>
+          <span>סיסמה חדשה</span>
+          <input name="new_password" type="password" required minlength="6" maxlength="100" autocomplete="new-password">
+        </label>
+        <label>
+          <span>אימות סיסמה חדשה</span>
+          <input name="confirm_password" type="password" required minlength="6" maxlength="100" autocomplete="new-password">
+        </label>
+        <button class="pay-button" type="submit">עדכון הסיסמה</button>
       </form>
     {% endif %}
   </section>

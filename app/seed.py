@@ -261,8 +261,12 @@ LEGACY_PRODUCT_NAMES = {
 
 def seed_products(db: Session) -> None:
     existing = db.query(Product).all()
-    by_en = {(product.name_en or product.name): product for product in existing}
-    by_he = {product.name_he: product for product in existing if product.name_he}
+    live = [product for product in existing if not product.is_removed]
+    removed = [product for product in existing if product.is_removed]
+    by_en = {(product.name_en or product.name): product for product in live}
+    by_he = {product.name_he: product for product in live if product.name_he}
+    removed_en = {(product.name_en or product.name) for product in removed}
+    removed_he = {product.name_he for product in removed if product.name_he}
     active_keys: set[str] = set()
     fields = (
         "name",
@@ -282,6 +286,10 @@ def seed_products(db: Session) -> None:
     for record in SEED_PRODUCTS:
         payload = {key: record[key] for key in fields}
         current = by_en.get(record["name_en"]) or by_he.get(record["name_he"])
+        if current is None and (
+            record["name_en"] in removed_en or record["name_he"] in removed_he
+        ):
+            continue
         if current is None:
             current = Product(
                 **payload,

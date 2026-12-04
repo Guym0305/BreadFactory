@@ -6,9 +6,26 @@
   <section class="shell confirm admin-desk">
     <p class="kicker">Admin</p>
     <h1>Products &amp; bakery content</h1>
-    {% if notice %}
+    {% if notice == "deleted" %}
+      <p class="banner banner-welcome" role="status">The product was removed from the menu.</p>
+    {% elif notice == "capacity" %}
+      <p class="banner banner-welcome" role="status">Weekly capacity updated.</p>
+    {% elif notice == "saved" %}
       <p class="banner banner-welcome" role="status">Saved.</p>
     {% endif %}
+    {% if error %}
+      <p class="banner banner-error" role="alert">{{ error }}</p>
+    {% endif %}
+    <form class="admin-form" id="capacity" method="post" action="/admin/capacity">
+      <input type="hidden" name="lang" value="en">
+      <label>
+        <span>Weekly capacity</span>
+        <input name="slot_capacity" inputmode="numeric" required value="{{ capacity_input }}">
+      </label>
+      <p class="admin-muted">{{ reserved }} of {{ capacity }} are already taken for the next delivery. Only products marked Yes under General capacity are counted.</p>
+      <button class="pay-button print-list" type="submit">Save capacity</button>
+    </form>
+    <p class="sheet-switch"><a href="/admin/products/new?lang=en">New product</a></p>
     <div class="admin-table-wrap">
       <table class="admin-table">
         <thead>
@@ -31,7 +48,13 @@
               <td>{% if product.counts_toward_capacity %}Yes{% else %}No{% endif %}</td>
               <td>{% if product.is_frozen %}Yes{% else %}No{% endif %}</td>
               <td>{% if product.is_active %}Yes{% else %}No{% endif %}</td>
-              <td><a href="/admin/products/{{ product.id }}?lang=en">Edit</a></td>
+              <td class="product-actions">
+                <a href="/admin/products/{{ product.id }}?lang=en">Edit</a>
+                <form method="post" action="/admin/products/{{ product.id }}/delete" onsubmit="return confirm('Delete this product? It will leave the menu.');">
+                  <input type="hidden" name="lang" value="en">
+                  <button class="text-button" type="submit">Delete</button>
+                </form>
+              </td>
             </tr>
           {% else %}
             <tr><td colspan="7">No products yet.</td></tr>

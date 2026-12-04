@@ -646,6 +646,50 @@ def main() -> None:
         returned_cart = client.get("/cart?lang=en")
         expect('value="Noa Baker"' in returned_cart.text, "returning user lost saved customer details")
         expect('value="noa.baker@example.com"' in returned_cart.text, "returning user lost saved email")
+        account_page = client.get("/account?lang=en")
+        expect(account_page.status_code == 200, "account page missing")
+        expect("Change password" in account_page.text, "password form missing")
+        wrong_password = client.post(
+            "/account/password",
+            data={
+                "lang": "en",
+                "current_password": "not-the-password",
+                "new_password": "secret99",
+                "confirm_password": "secret99",
+            },
+        )
+        expect(wrong_password.status_code == 400, "wrong current password was accepted")
+        expect("The current password is wrong." in wrong_password.text, "current password error missing")
+        mismatch = client.post(
+            "/account/password",
+            data={
+                "lang": "en",
+                "current_password": "secret12",
+                "new_password": "secret99",
+                "confirm_password": "secret98",
+            },
+        )
+        expect(mismatch.status_code == 400, "mismatched passwords were accepted")
+        expect("The new passwords do not match." in mismatch.text, "password mismatch error missing")
+        changed = client.post(
+            "/account/password",
+            data={
+                "lang": "en",
+                "current_password": "secret12",
+                "new_password": "secret99",
+                "confirm_password": "secret99",
+            },
+            follow_redirects=False,
+        )
+        expect(changed.status_code == 303, "password change failed")
+        expect("password=1" in changed.headers["location"], changed.headers["location"])
+        client.post("/logout", data={"lang": "en"}, follow_redirects=False)
+        changed_login = client.post(
+            "/login",
+            data={"username": "baker_noa", "password": "secret99", "lang": "en", "next": "/"},
+            follow_redirects=False,
+        )
+        expect(changed_login.status_code == 303, "login with the new password failed")
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
 
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
@@ -674,6 +718,9 @@ def main() -> None:
         products_page = client.get("/admin/update-content?lang=en")
         expect(products_page.status_code == 200, "products page missing")
         expect("Edit" in products_page.text, "product edit link missing")
+        expect("New product" in products_page.text, "new product link missing")
+        expect("Weekly capacity" in products_page.text, "weekly capacity field missing")
+        expect("Delete" in products_page.text, "delete product control missing")
         first_product = SessionLocal()
         try:
             product_id = first_product.query(Product).order_by(Product.id).first().id
@@ -712,6 +759,54 @@ def main() -> None:
             expect(saved_row.is_frozen is False, "frozen flag was set without being checked")
         finally:
             saved_check.close()
+
+        created = client.post(
+            "/admin/products",
+            data={
+                "lang": "en",
+                "name_en": "Temporary Rye",
+                "name_he": "שיפון זמני",
+                "description_en": "",
+                "description_he": "",
+                "ingredients_en": "",
+                "ingredients_he": "",
+                "price": "18",
+                "fermentation_hours": "0",
+                "image_url": "",
+                "is_active": "1",
+                "counts_toward_capacity": "1",
+            },
+            follow_redirects=False,
+        )
+        expect(created.status_code == 303, "product create failed")
+        created_path = created.headers["location"]
+        expect("/admin/products/" in created_path, created_path)
+        removed = client.post(
+            created_path.split("?")[0] + "/delete",
+            data={"lang": "en"},
+            follow_redirects=False,
+        )
+        expect(removed.status_code == 303, "product delete failed")
+        expect("deleted=1" in removed.headers["location"], removed.headers["location"])
+        after_delete = client.get("/admin/update-content?deleted=1&lang=en")
+        expect("Temporary Rye" not in after_delete.text, "deleted product still listed")
+        expect("The product was removed from the menu." in after_delete.text, "delete notice missing")
+
+        capacity_saved = client.post(
+            "/admin/capacity",
+            data={"lang": "en", "slot_capacity": "2"},
+            follow_redirects=False,
+        )
+        expect(capacity_saved.status_code == 303, "capacity save failed")
+        capacity_page = client.get("/admin/update-content?capacity=1&lang=en")
+        expect("Weekly capacity updated." in capacity_page.text, "capacity notice missing")
+        capacity_bad = client.post(
+            "/admin/capacity",
+            data={"lang": "en", "slot_capacity": "lots"},
+            follow_redirects=False,
+        )
+        expect(capacity_bad.status_code == 400, "bad capacity was accepted")
+        expect("whole number" in capacity_bad.text, "capacity error missing")
 
         users_page = client.get("/admin/change-password?lang=en")
         expect(users_page.status_code == 200, "users page missing")

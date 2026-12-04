@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.i18n import t
-from app.models.bakery import Order, OrderItem, OrderStatus, Product, utcnow
+from app.models.bakery import BakerySetting, Order, OrderItem, OrderStatus, Product, utcnow
 from app.services.errors import CheckoutError
 
 BAKERY_TZ = ZoneInfo("Asia/Jerusalem")
@@ -246,11 +246,35 @@ def assert_cart_fits(db: Session, day: date | None, quantities: dict[int, int]) 
     return slot
 
 
+def bake_capacity(db: Session) -> int:
+    """Weekly loaf cap. An admin value replaces the SLOT_CAPACITY default."""
+    row = db.query(BakerySetting).filter(BakerySetting.id == 1).one_or_none()
+    if row is not None and row.slot_capacity is not None:
+        return row.slot_capacity
+    return get_settings().slot_capacity
+
+
+def set_bake_capacity(db: Session, raw: str) -> int:
+    try:
+        amount = int(str(raw).strip())
+    except ValueError as exc:
+        raise CheckoutError(t("admin_bad_capacity")) from exc
+    if amount < 0 or amount > 999:
+        raise CheckoutError(t("admin_bad_capacity"))
+    row = db.query(BakerySetting).filter(BakerySetting.id == 1).one_or_none()
+    if row is None:
+        row = BakerySetting(id=1, slot_capacity=amount)
+        db.add(row)
+    else:
+        row.slot_capacity = amount
+    db.commit()
+    return amount
+
+
 def list_slots(db: Session, now: datetime | None = None, lang: str = "en", week: str = "coming") -> list[DeliverySlot]:
-    settings = get_settings()
     order_by, delivery = cycle_for(week, now)
     reserved = reserved_quantities(db, [delivery])
-    capacity = settings.slot_capacity
+    capacity = bake_capacity(db)
     remaining = max(capacity - reserved.get(delivery, 0), 0)
     return [DeliverySlot(delivery, remaining, capacity, lang, order_by)]
 

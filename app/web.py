@@ -17,9 +17,11 @@ from app.services.admin import (
     delivery_orders,
     delivery_sheet,
     packing_totals,
+    create_product,
     get_admin_order,
     get_admin_product,
     list_orders,
+    remove_product,
     list_products,
     list_users,
     product_label,
@@ -30,6 +32,7 @@ from app.services.admin import (
 )
 from app.services.auth import (
     authenticate_user,
+    change_own_password,
     clear_session,
     create_guest_user,
     current_user,
@@ -60,11 +63,14 @@ from app.services.payments import apply_webhook
 from app.services.slots import (
     BAKERY_TZ,
     assert_cart_fits,
+    bake_capacity,
     bakery_now,
     cycle_for,
     list_slots,
     ordering_closed,
     reserved_product_quantities,
+    reserved_quantities,
+    set_bake_capacity,
     week_choice_for,
 )
 from app.templating import redirect_path, render
@@ -634,7 +640,8 @@ def account_page(request: Request, db: Session = Depends(get_db)):
             "current_user": user,
             "saved": {} if user.is_guest else _account_form(user),
             "error": None,
-            "notice": request.query_params.get("saved") == "1",
+            "password_error": None,
+            "notice": _account_notice(request),
         },
     )
 
@@ -671,11 +678,52 @@ async def account_submit(request: Request, db: Session = Depends(get_db)):
                 "current_user": user,
                 "saved": posted,
                 "error": exc.message,
-                "notice": False,
+                "password_error": None,
+                "notice": "",
             },
             status_code=exc.status_code,
         )
     return RedirectResponse(redirect_path("/account?saved=1"), status_code=303)
+
+
+def _account_notice(request: Request) -> str:
+    if request.query_params.get("password") == "1":
+        return "password"
+    if request.query_params.get("saved") == "1":
+        return "saved"
+    return ""
+
+
+@router.post("/account/password")
+async def account_password_submit(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    _use_lang(request, str(form.get("lang")) if form.get("lang") else None)
+    user = current_user(request, db)
+    if user is None:
+        return _login_redirect(request, "/account")
+    try:
+        assert_same_origin(request)
+        change_own_password(
+            db,
+            user,
+            current_password=str(form.get("current_password") or ""),
+            new_password=str(form.get("new_password") or ""),
+            confirm_password=str(form.get("confirm_password") or ""),
+        )
+    except CheckoutError as exc:
+        return render(
+            request,
+            "account.html",
+            {
+                "current_user": user,
+                "saved": {} if user.is_guest else _account_form(user),
+                "error": None,
+                "password_error": exc.message,
+                "notice": "",
+            },
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(redirect_path("/account?password=1"), status_code=303)
 
 
 @router.get("/admin")
@@ -849,12 +897,50 @@ async def admin_order_save(request: Request, order_id: int, db: Session = Depend
     )
 
 
-@router.get("/admin/update-content")
-def admin_products_page(request: Request, db: Session = Depends(get_db)):
-    resolve_lang(request)
-    user, redirect = _require_admin(request, db)
-    if redirect is not None:
-        return redirect
+def _blank_product() -> Product:
+    return Product(
+        name="",
+        price=0,
+        is_active=True,
+        counts_toward_capacity=True,
+        is_frozen=False,
+        is_removed=False,
+        fermentation_hours=0,
+    )
+
+
+def _posted_product(form) -> dict:
+    return {
+        "name_en": str(form.get("name_en") or ""),
+        "name_he": str(form.get("name_he") or ""),
+        "description_en": str(form.get("description_en") or ""),
+        "description_he": str(form.get("description_he") or ""),
+        "ingredients_en": str(form.get("ingredients_en") or ""),
+        "ingredients_he": str(form.get("ingredients_he") or ""),
+        "price": str(form.get("price") or ""),
+        "fermentation_hours": str(form.get("fermentation_hours") or ""),
+        "image_url": str(form.get("image_url") or ""),
+        "is_active": str(form.get("is_active") or "") == "1",
+        "delivery_limit": str(form.get("delivery_limit") or ""),
+        "counts_toward_capacity": str(form.get("counts_toward_capacity") or "") == "1",
+        "is_frozen": str(form.get("is_frozen") or "") == "1",
+    }
+
+
+def _products_notice(request: Request) -> str:
+    if request.query_params.get("deleted") == "1":
+        return "deleted"
+    if request.query_params.get("capacity") == "1":
+        return "capacity"
+    if request.query_params.get("saved") == "1":
+        return "saved"
+    return ""
+
+
+def _render_products(request: Request, user, db: Session, *, error=None, capacity_input=None):
+    _, delivery = cycle_for("coming")
+    reserved = reserved_quantities(db, [delivery]).get(delivery, 0)
+    saved = bake_capacity(db)
     return render(
         request,
         "admin_products.html",
@@ -862,8 +948,94 @@ def admin_products_page(request: Request, db: Session = Depends(get_db)):
             "current_user": user,
             "products": list_products(db),
             "product_label": product_label,
-            "notice": request.query_params.get("saved") == "1",
+            "notice": "" if error else _products_notice(request),
+            "error": error,
+            "capacity": saved,
+            "capacity_input": saved if capacity_input is None else capacity_input,
+            "reserved": reserved,
         },
+        status_code=400 if error else 200,
+    )
+
+
+@router.get("/admin/update-content")
+def admin_products_page(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    return _render_products(request, user, db)
+
+
+@router.post("/admin/capacity")
+async def admin_capacity_save(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    form = await request.form()
+    _use_lang(request, str(form.get("lang") or ""))
+    raw = str(form.get("slot_capacity") or "")
+    try:
+        assert_same_origin(request)
+        set_bake_capacity(db, raw)
+    except CheckoutError as exc:
+        return _render_products(request, user, db, error=str(exc), capacity_input=raw)
+    return RedirectResponse(
+        redirect_path("/admin/update-content?capacity=1"),
+        status_code=303,
+    )
+
+
+@router.get("/admin/products/new")
+def admin_product_new_page(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    return render(
+        request,
+        "admin_product_edit.html",
+        {
+            "current_user": user,
+            "product": _blank_product(),
+            "creating": True,
+            "error": None,
+            "notice": False,
+            "saved": {},
+        },
+    )
+
+
+@router.post("/admin/products")
+async def admin_product_create(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    form = await request.form()
+    _use_lang(request, str(form.get("lang") or ""))
+    saved = _posted_product(form)
+    try:
+        assert_same_origin(request)
+        product = create_product(db, **saved)
+    except CheckoutError as exc:
+        return render(
+            request,
+            "admin_product_edit.html",
+            {
+                "current_user": user,
+                "product": _blank_product(),
+                "creating": True,
+                "error": str(exc),
+                "notice": False,
+                "saved": saved,
+            },
+            status_code=400,
+        )
+    return RedirectResponse(
+        redirect_path(f"/admin/products/{product.id}?saved=1"),
+        status_code=303,
     )
 
 
@@ -883,10 +1055,30 @@ def admin_product_edit_page(request: Request, product_id: int, db: Session = Dep
         {
             "current_user": user,
             "product": product,
+            "creating": False,
             "error": None,
             "notice": request.query_params.get("saved") == "1",
             "saved": {},
         },
+    )
+
+
+@router.post("/admin/products/{product_id}/delete")
+async def admin_product_delete(request: Request, product_id: int, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    form = await request.form()
+    _use_lang(request, str(form.get("lang") or ""))
+    try:
+        assert_same_origin(request)
+        remove_product(db, product_id)
+    except CheckoutError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return RedirectResponse(
+        redirect_path("/admin/update-content?deleted=1"),
+        status_code=303,
     )
 
 
@@ -898,21 +1090,7 @@ async def admin_product_save(request: Request, product_id: int, db: Session = De
         return redirect
     form = await request.form()
     _use_lang(request, str(form.get("lang") or ""))
-    saved = {
-        "name_en": str(form.get("name_en") or ""),
-        "name_he": str(form.get("name_he") or ""),
-        "description_en": str(form.get("description_en") or ""),
-        "description_he": str(form.get("description_he") or ""),
-        "ingredients_en": str(form.get("ingredients_en") or ""),
-        "ingredients_he": str(form.get("ingredients_he") or ""),
-        "price": str(form.get("price") or ""),
-        "fermentation_hours": str(form.get("fermentation_hours") or ""),
-        "image_url": str(form.get("image_url") or ""),
-        "is_active": str(form.get("is_active") or "") == "1",
-        "delivery_limit": str(form.get("delivery_limit") or ""),
-        "counts_toward_capacity": str(form.get("counts_toward_capacity") or "") == "1",
-        "is_frozen": str(form.get("is_frozen") or "") == "1",
-    }
+    saved = _posted_product(form)
     try:
         assert_same_origin(request)
         update_product(db, product_id, **saved)
@@ -924,6 +1102,7 @@ async def admin_product_save(request: Request, product_id: int, db: Session = De
             {
                 "current_user": user,
                 "product": product,
+                "creating": False,
                 "error": str(exc),
                 "notice": False,
                 "saved": saved,

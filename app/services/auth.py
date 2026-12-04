@@ -309,6 +309,26 @@ def update_customer_profile(
     return user
 
 
+def change_own_password(
+    db: Session,
+    user: User,
+    *,
+    current_password: str,
+    new_password: str,
+    confirm_password: str,
+) -> None:
+    if user.is_guest or not user.password_hash:
+        raise CheckoutError(t("admin_guest_password"))
+    if not verify_password(current_password, user.password_hash):
+        raise CheckoutError(t("password_wrong"))
+    if len(new_password) < 6 or len(new_password) > 100:
+        raise CheckoutError(t("password_invalid"))
+    if new_password != confirm_password:
+        raise CheckoutError(t("password_mismatch"))
+    user.password_hash = hash_password(new_password)
+    db.commit()
+
+
 def authenticate_user(db: Session, username: str, password: str) -> User:
     if not username.strip() or not password:
         raise CheckoutError(t("login_failed"))

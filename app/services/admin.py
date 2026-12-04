@@ -145,19 +145,21 @@ def update_order(
 
 
 def list_products(db: Session) -> list[Product]:
-    return sort_catalog(db.query(Product).all())
+    return sort_catalog(db.query(Product).filter(Product.is_removed.is_(False)).all())
 
 
 def get_admin_product(db: Session, product_id: int) -> Product:
-    product = db.query(Product).filter(Product.id == product_id).one_or_none()
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.is_removed.is_(False))
+        .one_or_none()
+    )
     if product is None:
         raise CheckoutError(t("admin_product_missing"), status_code=404)
     return product
 
 
-def update_product(
-    db: Session,
-    product_id: int,
+def _cleaned_product_fields(
     *,
     name_en: str,
     name_he: str,
@@ -172,8 +174,7 @@ def update_product(
     delivery_limit: str = "",
     counts_toward_capacity: bool = True,
     is_frozen: bool = False,
-) -> Product:
-    product = get_admin_product(db, product_id)
+) -> dict[str, Any]:
     cleaned_en = name_en.strip()
     cleaned_he = name_he.strip()
     if not cleaned_en and not cleaned_he:
@@ -185,7 +186,7 @@ def update_product(
     if amount < 0 or amount > 10_000:
         raise CheckoutError(t("admin_bad_price"))
     try:
-        hours = int(fermentation_hours.strip() or "0")
+        hours = int(str(fermentation_hours).strip() or "0")
     except ValueError as exc:
         raise CheckoutError(t("admin_bad_hours")) from exc
     if hours < 0 or hours > 240:
@@ -200,26 +201,55 @@ def update_product(
             raise CheckoutError(t("admin_bad_limit")) from exc
         if limit < 0 or limit > 999:
             raise CheckoutError(t("admin_bad_limit"))
+    description_en_clean = description_en.strip() or None
+    description_he_clean = description_he.strip() or None
+    ingredients_en_clean = ingredients_en.strip() or None
+    ingredients_he_clean = ingredients_he.strip() or None
+    return {
+        "name_en": cleaned_en or None,
+        "name_he": cleaned_he or None,
+        "name": cleaned_en or cleaned_he,
+        "description_en": description_en_clean,
+        "description_he": description_he_clean,
+        "description": description_en_clean or description_he_clean,
+        "ingredients_en": ingredients_en_clean,
+        "ingredients_he": ingredients_he_clean,
+        "ingredients": ingredients_en_clean or ingredients_he_clean,
+        "price": amount,
+        "fermentation_hours": hours,
+        "image_url": image_url.strip() or None,
+        "is_active": is_active,
+        "delivery_limit": limit,
+        "counts_toward_capacity": counts_toward_capacity,
+        "is_frozen": is_frozen,
+    }
 
-    product.name_en = cleaned_en or None
-    product.name_he = cleaned_he or None
-    product.name = cleaned_en or cleaned_he
-    product.description_en = description_en.strip() or None
-    product.description_he = description_he.strip() or None
-    product.description = product.description_en or product.description_he
-    product.ingredients_en = ingredients_en.strip() or None
-    product.ingredients_he = ingredients_he.strip() or None
-    product.ingredients = product.ingredients_en or product.ingredients_he
-    product.price = amount
-    product.fermentation_hours = hours
-    product.image_url = image_url.strip() or None
-    product.is_active = is_active
-    product.delivery_limit = limit
-    product.counts_toward_capacity = counts_toward_capacity
-    product.is_frozen = is_frozen
+
+def update_product(db: Session, product_id: int, **fields: Any) -> Product:
+    product = get_admin_product(db, product_id)
+    for key, value in _cleaned_product_fields(**fields).items():
+        setattr(product, key, value)
     db.commit()
     db.refresh(product)
     return product
+
+
+def create_product(db: Session, **fields: Any) -> Product:
+    product = Product(**_cleaned_product_fields(**fields), is_removed=False)
+    db.add(product)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+def remove_product(db: Session, product_id: int) -> str:
+    """Hide a product from the shop and the admin list. Past orders keep its name."""
+    product = get_admin_product(db, product_id)
+    label = product.name_he or product.name_en or product.name
+    product.is_removed = True
+    product.is_active = False
+    db.commit()
+    return label
 
 
 def list_users(db: Session) -> list[User]:

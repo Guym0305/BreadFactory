@@ -42,6 +42,16 @@ class Product(Base):
     delivery_limit = Column(Integer, nullable=True)
     counts_toward_capacity = Column(Boolean, nullable=False, default=True)
     is_frozen = Column(Boolean, nullable=False, default=False)
+    is_removed = Column(Boolean, nullable=False, default=False)
+
+
+class BakerySetting(Base):
+    """One row. A saved weekly cap replaces the SLOT_CAPACITY default."""
+
+    __tablename__ = "bakery_settings"
+
+    id = Column(Integer, primary_key=True)
+    slot_capacity = Column(Integer, nullable=True)
 
 
 class Customer(Base):
