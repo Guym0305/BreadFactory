@@ -82,6 +82,9 @@
               {% if product.description_en %}
                 <p>{{ product.description_en }}</p>
               {% endif %}
+              {% if product.is_frozen %}
+                <p class="meta">Frozen</p>
+              {% endif %}
               {% if product.delivery_limit is not none %}
                 <p class="meta">Up to {{ product.delivery_limit }} for this delivery.</p>
               {% endif %}

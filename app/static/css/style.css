@@ -1278,6 +1278,128 @@ html[lang="he"] .fulfillment legend {
   font-size: 0.95rem;
 }
 
+.print-list {
+  width: auto;
+  min-width: 11rem;
+  margin-bottom: 0.5rem;
+}
+
+.delivery-sheet {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0 1.5rem;
+  font-size: 0.95rem;
+}
+
+.delivery-sheet th,
+.delivery-sheet td {
+  border: 1px solid var(--color-clay);
+  padding: 0.45rem 0.5rem;
+  text-align: start;
+  vertical-align: top;
+}
+
+.delivery-sheet thead th {
+  font-weight: 600;
+  background: #f3f0e8;
+}
+
+.delivery-sheet .delivery-city th {
+  background: #efe8dc;
+  font-size: 1.05rem;
+  padding-block: 0.55rem;
+}
+
+.delivery-phone,
+.delivery-qty {
+  white-space: nowrap;
+}
+
+.delivery-frozen {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+}
+
+.sheet-switch {
+  margin: 0 0 0.75rem;
+}
+
+.sheet-switch a {
+  border-bottom: 1px solid var(--color-gold);
+  text-decoration: none;
+}
+
+.packing-list {
+  list-style: none;
+  margin: 0.25rem 0 1.5rem;
+  padding: 0;
+  max-width: 36rem;
+}
+
+.packing-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--color-clay);
+  font-size: 1.15rem;
+}
+
+.packing-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.packing-on-sheet {
+  display: none;
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  body.is-admin {
+    background: #fff !important;
+  }
+
+  .shell.admin-desk {
+    max-width: none;
+    padding: 0;
+  }
+
+  .delivery-sheet {
+    font-size: 11pt;
+  }
+
+  .delivery-sheet th,
+  .delivery-sheet td {
+    border-color: #222;
+  }
+
+  .packing-on-sheet {
+    display: block;
+    margin-bottom: 1.25rem;
+  }
+
+  .packing-on-sheet h2 {
+    margin: 0 0 0.35rem;
+    font-size: 14pt;
+  }
+
+  .delivery-sheet tr,
+  .delivery-sheet thead,
+  .packing-list li {
+    break-inside: avoid;
+  }
+}
+
 .about {
   padding-block: 2rem 3rem;
   max-width: 42rem;

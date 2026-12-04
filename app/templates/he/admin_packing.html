@@ -1,0 +1,37 @@
+{% extends "he/base.html" %}
+{% block title %}סיכום לאריזה · ניהול · לחם בהר{% endblock %}
+{% block body_class %}is-admin{% endblock %}
+
+{% block content %}
+  <section class="shell confirm admin-desk">
+    <p class="kicker no-print">ניהול</p>
+    <h1>סיכום לאריזה</h1>
+    <form class="admin-filter no-print" method="get" action="/admin/packing-list">
+      <input type="hidden" name="lang" value="he">
+      <label>
+        <span>תאריך משלוח</span>
+        <select name="date" onchange="this.form.submit()">
+          {% for day in dates %}
+            <option value="{{ day.isoformat() }}" {% if selected_date == day %}selected{% endif %}>{{ day.isoformat() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </form>
+    <p class="lede">{{ selected_date|delivery_label(lang) }} · {{ piece_count }} יחידות</p>
+    <p class="no-print sheet-switch"><a href="/admin/delivery-list?lang=he&amp;date={{ selected_date.isoformat() }}">רשימת משלוחים</a></p>
+    <p class="no-print"><button type="button" class="pay-button print-list" onclick="window.print()">הדפסת הרשימה</button></p>
+    {% if totals %}
+      <ul class="packing-list">
+        {% for row in totals %}
+          <li>
+            <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">קפוא</span>{% endif %}</span>
+            <span class="packing-count">{{ row.quantity }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>אין הזמנות לתאריך המשלוח הזה.</p>
+    {% endif %}
+    <p class="no-print"><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
+  </section>
+{% endblock %}

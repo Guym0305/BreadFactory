@@ -15,6 +15,8 @@ from app.services.admin import (
     delete_user,
     delivery_dates,
     delivery_orders,
+    delivery_sheet,
+    packing_totals,
     get_admin_order,
     get_admin_product,
     list_orders,
@@ -909,6 +911,7 @@ async def admin_product_save(request: Request, product_id: int, db: Session = De
         "is_active": str(form.get("is_active") or "") == "1",
         "delivery_limit": str(form.get("delivery_limit") or ""),
         "counts_toward_capacity": str(form.get("counts_toward_capacity") or "") == "1",
+        "is_frozen": str(form.get("is_frozen") or "") == "1",
     }
     try:
         assert_same_origin(request)
@@ -1044,16 +1047,47 @@ def admin_delivery_list(
         return redirect
     selected = _parse_date(delivery_date) or cycle_for("coming")[1]
     orders = delivery_orders(db, selected)
+    sheet = delivery_sheet(orders)
+    totals = packing_totals(orders)
     return render(
         request,
         "admin_delivery.html",
         {
             "current_user": user,
             "orders": orders,
+            "sheet": sheet,
+            "totals": totals,
+            "order_count": sum(len(group["rows"]) for group in sheet),
             "selected_date": selected,
             "dates": delivery_dates(db),
             "product_label": product_label,
             "status_value": _status_value,
+        },
+    )
+
+
+@router.get("/admin/packing-list")
+def admin_packing_list(
+    request: Request,
+    db: Session = Depends(get_db),
+    delivery_date: str | None = Query(default=None, alias="date"),
+):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    orders = delivery_orders(db, selected)
+    totals = packing_totals(orders)
+    return render(
+        request,
+        "admin_packing.html",
+        {
+            "current_user": user,
+            "totals": totals,
+            "piece_count": sum(row["quantity"] for row in totals),
+            "selected_date": selected,
+            "dates": delivery_dates(db),
         },
     )
 

@@ -1,0 +1,37 @@
+{% extends "en/base.html" %}
+{% block title %}Packing list · Admin · לחם בהר{% endblock %}
+{% block body_class %}is-admin{% endblock %}
+
+{% block content %}
+  <section class="shell confirm admin-desk">
+    <p class="kicker no-print">Admin</p>
+    <h1>Packing list</h1>
+    <form class="admin-filter no-print" method="get" action="/admin/packing-list">
+      <input type="hidden" name="lang" value="en">
+      <label>
+        <span>Delivery date</span>
+        <select name="date" onchange="this.form.submit()">
+          {% for day in dates %}
+            <option value="{{ day.isoformat() }}" {% if selected_date == day %}selected{% endif %}>{{ day.isoformat() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </form>
+    <p class="lede">{{ selected_date|delivery_label(lang) }} · {{ piece_count }} piece{% if piece_count != 1 %}s{% endif %}</p>
+    <p class="no-print sheet-switch"><a href="/admin/delivery-list?lang=en&amp;date={{ selected_date.isoformat() }}">Delivery list</a></p>
+    <p class="no-print"><button type="button" class="pay-button print-list" onclick="window.print()">Print list</button></p>
+    {% if totals %}
+      <ul class="packing-list">
+        {% for row in totals %}
+          <li>
+            <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">Frozen</span>{% endif %}</span>
+            <span class="packing-count">{{ row.quantity }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No orders for this delivery date.</p>
+    {% endif %}
+    <p class="no-print"><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
+  </section>
+{% endblock %}

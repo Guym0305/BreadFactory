@@ -60,6 +60,10 @@
         <span>נכלל במכסה הכללית</span>
       </label>
       <label class="admin-check">
+        <input type="checkbox" name="is_frozen" value="1" {% if form.get('is_frozen', product.is_frozen) %}checked{% endif %}>
+        <span>מוצר קפוא</span>
+      </label>
+      <label class="admin-check">
         <input type="checkbox" name="is_active" value="1" {% if form.get('is_active', product.is_active) %}checked{% endif %}>
         <span>פעיל באתר</span>
       </label>

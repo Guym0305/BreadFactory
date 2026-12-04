@@ -683,6 +683,7 @@ def main() -> None:
         expect(product_edit.status_code == 200, "product edit missing")
         expect("Restriction of this product for one delivery" in product_edit.text, "product limit field missing")
         expect("Include in the general capacity" in product_edit.text, "capacity flag missing")
+        expect("Frozen product" in product_edit.text, "frozen flag missing")
         saved_product = client.post(
             f"/admin/products/{product_id}",
             data={
@@ -708,6 +709,7 @@ def main() -> None:
             saved_row = saved_check.query(Product).filter(Product.id == product_id).one()
             expect(saved_row.delivery_limit == 6, "delivery limit was not saved")
             expect(saved_row.counts_toward_capacity is True, "capacity flag was cleared")
+            expect(saved_row.is_frozen is False, "frozen flag was set without being checked")
         finally:
             saved_check.close()
 

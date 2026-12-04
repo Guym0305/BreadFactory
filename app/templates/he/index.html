@@ -82,6 +82,9 @@
               {% if product.description_he %}
                 <p>{{ product.description_he }}</p>
               {% endif %}
+              {% if product.is_frozen %}
+                <p class="meta">קפוא</p>
+              {% endif %}
               {% if product.delivery_limit is not none %}
                 <p class="meta">עד {{ product.delivery_limit }} למשלוח הזה.</p>
               {% endif %}

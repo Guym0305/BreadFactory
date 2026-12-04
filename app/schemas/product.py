@@ -18,6 +18,7 @@ class ProductOut(BaseModel):
     ingredients_en: str | None
     ingredients_he: str | None
     fermentation_hours: int
+    is_frozen: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

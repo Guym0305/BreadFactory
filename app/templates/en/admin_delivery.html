@@ -4,9 +4,9 @@
 
 {% block content %}
   <section class="shell confirm admin-desk">
-    <p class="kicker">Admin</p>
+    <p class="kicker no-print">Admin</p>
     <h1>Delivery list</h1>
-    <form class="admin-filter" method="get" action="/admin/delivery-list">
+    <form class="admin-filter no-print" method="get" action="/admin/delivery-list">
       <input type="hidden" name="lang" value="en">
       <label>
         <span>Delivery date</span>
@@ -17,32 +17,79 @@
         </select>
       </label>
     </form>
-    <p class="lede">{{ selected_date.isoformat() }} · {{ orders|length }} order{% if orders|length != 1 %}s{% endif %}</p>
-    <div class="admin-delivery-list">
-      {% for order in orders %}
-        <article class="admin-delivery-card">
-          <h2>{{ order.customer.full_name if order.customer else "—" }}</h2>
-          <p>{{ order.order_number }} · {{ status_value(order) }}</p>
-          <p>{{ order.customer.phone if order.customer else "—" }}</p>
-          <p>{{ order.customer.address if order.customer else "—" }}</p>
-          <ul>
-            {% for item in order.items %}
-              <li>{{ item.quantity }} × {{ line_title(item.product, item.variant, lang) }}</li>
+    <p class="lede">{{ selected_date|delivery_label(lang) }} · {{ order_count }} order{% if order_count != 1 %}s{% endif %}</p>
+    <p class="no-print sheet-switch"><a href="/admin/packing-list?lang=en&amp;date={{ selected_date.isoformat() }}">Packing list</a></p>
+    <p class="no-print"><button type="button" class="pay-button print-list" onclick="window.print()">Print list</button></p>
+    {% if totals %}
+      <section class="packing-on-sheet">
+        <h2>Packing list</h2>
+        <ul class="packing-list">
+          {% for row in totals %}
+            <li>
+              <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">Frozen</span>{% endif %}</span>
+              <span class="packing-count">{{ row.quantity }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if sheet %}
+      <table class="delivery-sheet">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Address</th>
+            <th>Phone</th>
+            <th>Products</th>
+            <th>Quantity</th>
+            <th>Payment</th>
+            <th>Comments</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in sheet %}
+            <tr class="delivery-city">
+              <th colspan="7">{{ group.city }}</th>
+            </tr>
+            {% for row in group.rows %}
+              {% set span = row.lines|length if row.lines else 1 %}
+              {% if row.lines %}
+                {% for item in row.lines %}
+                  <tr>
+                    {% if loop.first %}
+                      <td rowspan="{{ span }}">{{ row.name }}</td>
+                      <td rowspan="{{ span }}">{{ row.address }}</td>
+                      <td rowspan="{{ span }}" class="delivery-phone">{{ row.phone }}</td>
+                    {% endif %}
+                    <td>
+                      {{ line_title(item.product, item.variant, lang) }}
+                      {% if item.product and item.product.is_frozen %}<span class="delivery-frozen">Frozen</span>{% endif %}
+                    </td>
+                    <td class="delivery-qty">{{ item.quantity }}</td>
+                    {% if loop.first %}
+                      <td rowspan="{{ span }}">{{ row.order.payment_method|payment_label(row.order.payment_other) or "—" }}</td>
+                      <td rowspan="{{ span }}">{{ row.order.notes or "—" }}</td>
+                    {% endif %}
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td>{{ row.name }}</td>
+                  <td>{{ row.address }}</td>
+                  <td class="delivery-phone">{{ row.phone }}</td>
+                  <td>—</td>
+                  <td class="delivery-qty">—</td>
+                  <td>{{ row.order.payment_method|payment_label(row.order.payment_other) or "—" }}</td>
+                  <td>{{ row.order.notes or "—" }}</td>
+                </tr>
+              {% endif %}
             {% endfor %}
-          </ul>
-          <p class="admin-muted">
-            {% if order.payment_method == 'other' and order.payment_other %}
-              Pay: {{ order.payment_other }}
-            {% elif order.payment_method %}
-              Pay: {{ order.payment_method }}
-            {% endif %}
-            {% if order.notes %} · Note: {{ order.notes }}{% endif %}
-          </p>
-        </article>
-      {% else %}
-        <p>No orders for this delivery date.</p>
-      {% endfor %}
-    </div>
-    <p><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>No orders for this delivery date.</p>
+    {% endif %}
+    <p class="no-print"><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
   </section>
 {% endblock %}

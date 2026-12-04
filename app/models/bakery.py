@@ -41,6 +41,7 @@ class Product(Base):
     fermentation_hours = Column(Integer, default=30)
     delivery_limit = Column(Integer, nullable=True)
     counts_toward_capacity = Column(Boolean, nullable=False, default=True)
+    is_frozen = Column(Boolean, nullable=False, default=False)
 
 
 class Customer(Base):

@@ -3,13 +3,14 @@ from typing import Any
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.i18n import t
+from app.i18n import get_lang, t
 from app.models.bakery import Customer, Order, OrderItem, OrderStatus, Product, User
-from app.seed import sort_catalog
+from app.seed import CATALOG_ORDER, sort_catalog
 from app.services.auth import hash_password
 from app.services.errors import CheckoutError
+from app.services.places import DELIVERY_CITIES, address_form_fields
 from app.services.slots import cycle_for
-from app.services.variants import clean_variant
+from app.services.variants import clean_variant, line_title
 
 
 EDITABLE_ORDER_STATUSES = {
@@ -170,6 +171,7 @@ def update_product(
     is_active: bool,
     delivery_limit: str = "",
     counts_toward_capacity: bool = True,
+    is_frozen: bool = False,
 ) -> Product:
     product = get_admin_product(db, product_id)
     cleaned_en = name_en.strip()
@@ -214,6 +216,7 @@ def update_product(
     product.is_active = is_active
     product.delivery_limit = limit
     product.counts_toward_capacity = counts_toward_capacity
+    product.is_frozen = is_frozen
     db.commit()
     db.refresh(product)
     return product
@@ -287,6 +290,137 @@ def delete_user(db: Session, user_id: int, *, actor: User) -> str:
 
 def delivery_orders(db: Session, delivery: date) -> list[Order]:
     return list_orders(db, delivery=delivery, limit=500)
+
+
+# Route order for the printed Friday sheet. Pickup points fold into the same town.
+_PRINT_CITY_IDS = (
+    "mevaseret-zion",
+    "beit-nekofa",
+    "kiryat-anavim",
+    "maale-hahamisha",
+    "har-adar",
+    "yad-hashmona",
+    "neve-ilan",
+    "shoresh",
+    "shoeva",
+)
+_CITY_RANK = {city_id: index for index, city_id in enumerate(_PRINT_CITY_IDS)}
+_CITY_BY_ID = {place.id: place for place in DELIVERY_CITIES}
+_PICKUP_TO_CITY = {
+    "mevaseret-harotem": "mevaseret-zion",
+    "kiryat-anavim-pickup": "kiryat-anavim",
+    "neve-ilan-etz-harimon": "neve-ilan",
+    "yehuda-winery": "shoresh",
+}
+_OTHER_CITY = "other"
+
+
+def _sheet_city(address: str) -> str:
+    fields = address_form_fields(address or "")
+    if fields.get("fulfillment") == "pickup":
+        return _PICKUP_TO_CITY.get(fields.get("pickup_point") or "", _OTHER_CITY)
+    city_id = fields.get("delivery_city") or ""
+    if city_id in _CITY_RANK:
+        return city_id
+    return _OTHER_CITY
+
+
+def _sheet_address(address: str) -> str:
+    text = (address or "").strip()
+    if not text or text == "-":
+        return "—"
+    fields = address_form_fields(text)
+    if fields.get("fulfillment") == "delivery":
+        return fields.get("street_address") or text
+    for marker in ("איסוף עצמי · ", "Pickup · "):
+        if text.startswith(marker):
+            return text[len(marker) :] or text
+    return text
+
+
+def _sheet_items(order: Order, lang: str) -> list[OrderItem]:
+    def sort_key(item: OrderItem) -> tuple:
+        product = item.product
+        frozen = 0 if product is not None and product.is_frozen else 1
+        if product is None:
+            name = ""
+        elif lang == "he":
+            name = product.name_he or product.name_en or product.name or ""
+        else:
+            name = product.name_en or product.name_he or product.name or ""
+        return (frozen, name, item.id or 0)
+
+    return sorted(list(order.items or []), key=sort_key)
+
+
+def delivery_sheet(orders: list[Order], lang: str | None = None) -> list[dict[str, Any]]:
+    """Orders for one Friday, by town, then customer. Frozen lines come first."""
+    chosen = lang or get_lang()
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for order in orders:
+        status = getattr(order.status, "value", order.status)
+        if status == OrderStatus.CANCELLED.value:
+            continue
+        customer = order.customer
+        city_id = _sheet_city(customer.address if customer is not None else "")
+        buckets.setdefault(city_id, []).append(
+            {
+                "order": order,
+                "lines": _sheet_items(order, chosen),
+                "name": (customer.full_name if customer is not None else "") or "—",
+                "phone": (customer.phone if customer is not None else "") or "—",
+                "address": _sheet_address(customer.address if customer is not None else ""),
+            }
+        )
+
+    groups: list[dict[str, Any]] = []
+    extra = [city_id for city_id in buckets if city_id not in _CITY_RANK]
+    for city_id in list(_PRINT_CITY_IDS) + extra:
+        rows = buckets.get(city_id)
+        if not rows:
+            continue
+        rows.sort(key=lambda row: (row["name"].casefold(), row["order"].id or 0))
+        place = _CITY_BY_ID.get(city_id)
+        if place is None:
+            label = "אחר" if chosen == "he" else "Other"
+        else:
+            label = place.label(chosen)
+        groups.append({"city": label, "rows": rows})
+    return groups
+
+
+_CATALOG_RANK = {name: index for index, name in enumerate(CATALOG_ORDER)}
+
+
+def packing_totals(orders: list[Order], lang: str | None = None) -> list[dict[str, Any]]:
+    """Pieces to pack for one Friday. Frozen products come first."""
+    chosen = lang or get_lang()
+    totals: dict[tuple[int, str], dict[str, Any]] = {}
+    for order in orders:
+        status = getattr(order.status, "value", order.status)
+        if status == OrderStatus.CANCELLED.value:
+            continue
+        for item in list(order.items or []):
+            product = item.product
+            variant = item.variant or ""
+            key = (product.id if product is not None else 0, variant)
+            row = totals.get(key)
+            if row is None:
+                name_en = ""
+                if product is not None:
+                    name_en = product.name_en or product.name or ""
+                row = {
+                    "name": line_title(product, item.variant, chosen),
+                    "quantity": 0,
+                    "frozen": bool(product is not None and product.is_frozen),
+                    "rank": _CATALOG_RANK.get(name_en, len(_CATALOG_RANK)),
+                    "variant": variant,
+                }
+                totals[key] = row
+            row["quantity"] += int(item.quantity or 0)
+    rows = [row for row in totals.values() if row["quantity"]]
+    rows.sort(key=lambda row: (0 if row["frozen"] else 1, row["rank"], row["variant"], row["name"]))
+    return rows
 
 
 def delivery_dates(db: Session) -> list[date]:

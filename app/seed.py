@@ -166,6 +166,7 @@ SEED_PRODUCTS = [
         "ingredients_en": "Wheat flour, water, salt, tomato sauce, mozzarella",
         "ingredients_he": "קמח חיטה, מים, מלח, רוטב עגבניות, מוצרלה",
         "fermentation_hours": 24,
+        "is_frozen": True,
     },
     {
         "slug": "cracker-spelt",
@@ -243,6 +244,7 @@ SEED_PRODUCTS = [
         "ingredients_en": "Wheat flour, cheeses, water, salt",
         "ingredients_he": "קמח חיטה, גבינות, מים, מלח",
         "fermentation_hours": 0,
+        "is_frozen": True,
     },
 ]
 
@@ -285,6 +287,7 @@ def seed_products(db: Session) -> None:
                 **payload,
                 is_active=True,
                 counts_toward_capacity=record.get("counts_toward_capacity", True),
+                is_frozen=record.get("is_frozen", False),
             )
             db.add(current)
         else:
