@@ -174,11 +174,15 @@ def build_preamble(delivery_day: date, sheet: list[dict[str, Any]], totals: list
 
 
 def _google_credentials():
+    from google.auth import default as google_auth_default
     from google.oauth2 import service_account
 
     settings = get_settings()
     path = settings.google_service_account_file.strip()
-    return service_account.Credentials.from_service_account_file(path, scopes=_SCOPES)
+    if path:
+        return service_account.Credentials.from_service_account_file(path, scopes=_SCOPES)
+    creds, _project = google_auth_default(scopes=_SCOPES)
+    return creds
 
 
 def _get_or_create_doc_id(db: Session, delivery_day: date, *, docs, drive) -> str:

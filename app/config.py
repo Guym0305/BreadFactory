@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     grow_user_id: str = ""
     grow_api_url: str = "https://api.grow.co.il/v1/page/create"
     grow_webhook_secret: str = ""
-    # Google Docs backup (optional): path to service-account JSON, or leave empty to disable.
+    # Google Docs backup (optional). Prefer Cloud Run service account + ADC (no JSON key).
+    google_docs_backup: bool = False
     google_service_account_file: str = ""
     google_doc_owner_email: str = "Guym0305@gmail.com"
 
@@ -64,7 +65,7 @@ class Settings(BaseSettings):
 
     @property
     def google_docs_backup_enabled(self) -> bool:
-        return bool(self.google_service_account_file.strip())
+        return self.google_docs_backup or bool(self.google_service_account_file.strip())
 
     @property
     def effective_session_epoch(self) -> str:

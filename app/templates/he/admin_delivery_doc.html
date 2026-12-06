@@ -24,7 +24,7 @@
       <p class="banner banner-welcome" role="status">מסמך Google עודכן ממסד הנתונים.</p>
     {% endif %}
     {% if not backup_enabled %}
-      <p>יש להגדיר <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> בשרת כדי לאפשר גיבוי אוטומטי.</p>
+      <p>ב־Cloud Run הגדירו <code>GOOGLE_DOCS_BACKUP=true</code> (חשבון שירות עם Docs/Drive, בלי מפתח JSON), או <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> לפיתוח מקומי.</p>
     {% elif doc_edit_url %}
       <p class="admin-doc-actions">
         <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">פתיחת מסמך Google</a>

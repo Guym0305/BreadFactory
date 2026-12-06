@@ -24,7 +24,7 @@
       <p class="banner banner-welcome" role="status">Google Doc updated from the database.</p>
     {% endif %}
     {% if not backup_enabled %}
-      <p>Set <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> on the server to enable automatic backups.</p>
+      <p>Set <code>GOOGLE_DOCS_BACKUP=true</code> on Cloud Run (service account with Docs/Drive access, no JSON key), or <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> for local dev.</p>
     {% elif doc_edit_url %}
       <p class="admin-doc-actions">
         <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">Open Google Doc</a>
