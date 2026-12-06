@@ -6,6 +6,7 @@ One Google Document per delivery date. Updates run after checkout (log-only on f
 from __future__ import annotations
 
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from threading import Lock
@@ -196,9 +197,24 @@ def backup_service_account_email() -> str | None:
     return getattr(creds, "service_account_email", None)
 
 
+def normalize_drive_folder_id(raw: str) -> str:
+    """Accept a bare folder ID or a full drive.google.com/.../folders/ID URL."""
+    text = (raw or "").strip().rstrip(".,;")
+    if not text:
+        return ""
+    match = re.search(r"/folders/([a-zA-Z0-9_-]+)", text)
+    if match:
+        return match.group(1)
+    return text.split("?")[0].strip()
+
+
+def _drive_folder_id() -> str:
+    return normalize_drive_folder_id(get_settings().google_drive_folder_id)
+
+
 def _create_new_document(drive, title: str) -> str:
     """Create a Google Doc in a Drive folder shared with the service account."""
-    folder_id = get_settings().google_drive_folder_id.strip()
+    folder_id = _drive_folder_id()
     if not folder_id:
         raise ValueError(
             "GOOGLE_DRIVE_FOLDER_ID is not set. Create a folder in Google Drive, "
