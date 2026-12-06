@@ -51,7 +51,7 @@ neon deploy           # writes DATABASE_URL into .env.local
 2. Cloud Run → your service → **Variables** (or Secret Manager):
    - `DATABASE_URL` = pooled URL with scheme `postgresql+psycopg://` and `?sslmode=require`
    - Optional: `DATABASE_URL_UNPOOLED` for Alembic migrations at startup
-   - Optional Google Doc delivery backups: `GOOGLE_DOCS_BACKUP=true`, `GOOGLE_DOC_OWNER_EMAIL=…`, and a **runtime service account** with Google Docs + Drive API access (do not download a JSON key; Cloud Run uses Application Default Credentials).
+   - Optional Google Doc delivery backups: `GOOGLE_DOCS_BACKUP=true`, `GOOGLE_DOC_OWNER_EMAIL=…`, runtime service account (no JSON key), and in the same GCP project enable **Google Docs API** and **Google Drive API** (`gcloud services enable docs.googleapis.com drive.googleapis.com`). If sync logs show 403, add role **Service Usage Consumer** to that service account.
 3. Remove any Cloud SQL instance attachment from the service (not required for Neon).
 
 On startup, Alembic creates tables. Existing `data/bakery.db` is not copied to Neon automatically.

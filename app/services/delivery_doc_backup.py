@@ -26,10 +26,12 @@ logger = logging.getLogger(__name__)
 
 DOC_LANG = "he"
 TABLE_COLUMNS = 10
+# Narrow scopes for local JSON keys; Cloud Run ADC uses cloud-platform (metadata server default).
 _SCOPES = (
     "https://www.googleapis.com/auth/documents",
     "https://www.googleapis.com/auth/drive",
 )
+_ADC_SCOPES = ("https://www.googleapis.com/auth/cloud-platform",)
 _HEADER = ("שם", "כתובת", "טלפון", "מוצרים", "כמות", "אמצעי תשלום", "הערות", "מס׳ הזמנה", "אימייל", 'סה״כ ₪')
 _MERGE_COLS = (0, 1, 2, 5, 6, 7, 8, 9)
 
@@ -57,8 +59,19 @@ def _sync_with_lock(day: date) -> None:
     with _lock_for(day):
         try:
             _sync_delivery_doc(day)
-        except Exception:
-            logger.exception("Google Doc delivery backup failed for %s", day.isoformat())
+        except Exception as exc:
+            hint = ""
+            status = getattr(getattr(exc, "resp", None), "status", None)
+            if status == 403:
+                hint = (
+                    " Enable Google Docs API and Google Drive API on the GCP project, "
+                    "and ensure the Cloud Run service account has Service Usage Consumer."
+                )
+            logger.exception(
+                "Google Doc delivery backup failed for %s.%s",
+                day.isoformat(),
+                hint,
+            )
 
 
 def doc_title(delivery_day: date) -> str:
@@ -181,7 +194,7 @@ def _google_credentials():
     path = settings.google_service_account_file.strip()
     if path:
         return service_account.Credentials.from_service_account_file(path, scopes=_SCOPES)
-    creds, _project = google_auth_default(scopes=_SCOPES)
+    creds, _project = google_auth_default(scopes=_ADC_SCOPES)
     return creds
 
 
