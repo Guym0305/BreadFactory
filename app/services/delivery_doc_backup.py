@@ -26,12 +26,10 @@ logger = logging.getLogger(__name__)
 
 DOC_LANG = "he"
 TABLE_COLUMNS = 10
-# Narrow scopes for local JSON keys; Cloud Run ADC uses cloud-platform (metadata server default).
 _SCOPES = (
     "https://www.googleapis.com/auth/documents",
     "https://www.googleapis.com/auth/drive",
 )
-_ADC_SCOPES = ("https://www.googleapis.com/auth/cloud-platform",)
 _HEADER = ("שם", "כתובת", "טלפון", "מוצרים", "כמות", "אמצעי תשלום", "הערות", "מס׳ הזמנה", "אימייל", 'סה״כ ₪')
 _MERGE_COLS = (0, 1, 2, 5, 6, 7, 8, 9)
 
