@@ -18,6 +18,17 @@
       </label>
     </form>
     <p class="lede">{{ selected_date|delivery_label(lang) }} · רשימת משלוחים בעברית ב־Google Docs (מסמך נפרד לכל תאריך).</p>
+    {% if backup_enabled %}
+      <div class="admin-muted setup-steps">
+        <p><strong>הגדרה בענן</strong> (פעם אחת):</p>
+        <ol>
+          <li>להפעיל <strong>Google Docs API</strong> ו־<strong>Google Drive API</strong> בפרויקט <code>bread-factory-514112</code>.</li>
+          <li>לחבר ל־Cloud Run חשבון שירות <strong>ייעודי</strong> (לא רק חשבון compute ברירת המחדל).</li>
+          <li>ליצור תיקייה ב־Google Drive ולשתף עם{% if service_account_email %} <code>{{ service_account_email }}</code>{% else %} כתובת חשבון השירות של Cloud Run{% endif %} כ<strong>עורך</strong>.</li>
+          <li>להגדיר ב־Cloud Run את <code>GOOGLE_DRIVE_FOLDER_ID</code> למזהה התיקייה מכתובת ה־URL{% if drive_folder_configured %} <span>(מוגדר)</span>{% else %} <span>(חסר — חובה)</span>{% endif %}.</li>
+        </ol>
+      </div>
+    {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% elif refreshed %}

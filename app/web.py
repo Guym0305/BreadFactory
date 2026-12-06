@@ -57,6 +57,7 @@ from app.services.cart import (
 from app.services.variants import VARIANTS, line_title, offers_version
 from app.services.checkout import checkout_from_form, create_checkout
 from app.services.delivery_doc_backup import (
+    backup_service_account_email,
     delivery_doc_id,
     google_doc_edit_url,
     google_doc_print_url,
@@ -1252,13 +1253,16 @@ def admin_delivery_list(
 
 
 def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | None = None, refreshed: bool = False) -> dict:
-    backup_enabled = get_settings().google_docs_backup_enabled
+    settings = get_settings()
+    backup_enabled = settings.google_docs_backup_enabled
     doc_id = delivery_doc_id(db, selected) if backup_enabled else None
     return {
         "backup_enabled": backup_enabled,
         "doc_id": doc_id,
         "doc_edit_url": google_doc_edit_url(doc_id) if doc_id else None,
         "doc_print_url": google_doc_print_url(doc_id) if doc_id else None,
+        "drive_folder_configured": bool(settings.google_drive_folder_id.strip()),
+        "service_account_email": backup_service_account_email() if backup_enabled else None,
         "selected_date": selected,
         "dates": delivery_dates(db),
         "error": error,
@@ -1306,6 +1310,8 @@ async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get
             refreshed = True
     except CheckoutError as exc:
         error = exc.message
+    except ValueError as exc:
+        error = str(exc)
     except Exception:
         error = t("admin_doc_sync_failed")
     return render(

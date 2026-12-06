@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     google_docs_backup: bool = False
     google_service_account_file: str = ""
     google_doc_owner_email: str = "Guym0305@gmail.com"
+    # Drive folder ID (from the folder URL). Share that folder with the service account as Editor.
+    google_drive_folder_id: str = ""
 
     model_config = SettingsConfigDict(
         env_file=(".env", ".env.local"),

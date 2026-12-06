@@ -185,6 +185,41 @@ def build_preamble(delivery_day: date, sheet: list[dict[str, Any]], totals: list
     return "\n".join(lines) + "\n"
 
 
+def backup_service_account_email() -> str | None:
+    """Cloud Run / JSON key service account email (for Drive folder sharing)."""
+    if not get_settings().google_docs_backup_enabled:
+        return None
+    try:
+        creds = _google_credentials()
+    except Exception:
+        return None
+    return getattr(creds, "service_account_email", None)
+
+
+def _create_new_document(drive, title: str) -> str:
+    """Create a Google Doc in a Drive folder shared with the service account."""
+    folder_id = get_settings().google_drive_folder_id.strip()
+    if not folder_id:
+        raise ValueError(
+            "GOOGLE_DRIVE_FOLDER_ID is not set. Create a folder in Google Drive, "
+            "share it with the Cloud Run service account as Editor, and add the folder ID "
+            "to Cloud Run environment variables."
+        )
+    created = (
+        drive.files()
+        .create(
+            body={
+                "name": title,
+                "mimeType": "application/vnd.google-apps.document",
+                "parents": [folder_id],
+            },
+            fields="id",
+        )
+        .execute()
+    )
+    return str(created["id"])
+
+
 def _google_credentials():
     from google.auth import default as google_auth_default
     from google.auth.transport.requests import Request
@@ -205,8 +240,7 @@ def _get_or_create_doc_id(db: Session, delivery_day: date, *, docs, drive) -> st
     if row is not None:
         return row.google_doc_id
     title = doc_title(delivery_day)
-    created = docs.documents().create(body={"title": title}).execute()
-    doc_id = created["documentId"]
+    doc_id = _create_new_document(drive, title)
     owner = get_settings().google_doc_owner_email.strip()
     if owner:
         try:

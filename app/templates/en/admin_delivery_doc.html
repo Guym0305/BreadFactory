@@ -18,6 +18,17 @@
       </label>
     </form>
     <p class="lede">{{ selected_date|delivery_label(lang) }} · Hebrew delivery list in Google Docs (one document per date).</p>
+    {% if backup_enabled %}
+      <div class="admin-muted setup-steps">
+        <p><strong>Cloud setup</strong> (once):</p>
+        <ol>
+          <li>Enable <strong>Google Docs API</strong> and <strong>Google Drive API</strong> on project <code>bread-factory-514112</code>.</li>
+          <li>Use a <strong>dedicated</strong> service account on Cloud Run (not only the default compute account).</li>
+          <li>Create a folder in your Google Drive, share it with{% if service_account_email %} <code>{{ service_account_email }}</code>{% else %} the Cloud Run service account email{% endif %} as <strong>Editor</strong>.</li>
+          <li>Set Cloud Run env <code>GOOGLE_DRIVE_FOLDER_ID</code> to the folder ID from the Drive URL{% if drive_folder_configured %} <span>(configured)</span>{% else %} <span>(missing — required)</span>{% endif %}.</li>
+        </ol>
+      </div>
+    {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% elif refreshed %}
