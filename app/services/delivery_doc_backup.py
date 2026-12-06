@@ -62,8 +62,9 @@ def _sync_with_lock(day: date) -> None:
             status = getattr(getattr(exc, "resp", None), "status", None)
             if status == 403:
                 hint = (
-                    " Enable Google Docs API and Google Drive API on the GCP project, "
-                    "and ensure the Cloud Run service account has Service Usage Consumer."
+                    " Enable Google Docs API and Google Drive API on the project; "
+                    "check service account roles. If the error mentions insufficient "
+                    "scopes, redeploy with the latest delivery_doc_backup credentials fix."
                 )
             logger.exception(
                 "Google Doc delivery backup failed for %s.%s",
@@ -186,13 +187,16 @@ def build_preamble(delivery_day: date, sheet: list[dict[str, Any]], totals: list
 
 def _google_credentials():
     from google.auth import default as google_auth_default
+    from google.auth.transport.requests import Request
     from google.oauth2 import service_account
 
     settings = get_settings()
     path = settings.google_service_account_file.strip()
     if path:
         return service_account.Credentials.from_service_account_file(path, scopes=_SCOPES)
-    creds, _project = google_auth_default(scopes=_ADC_SCOPES)
+    creds, _project = google_auth_default(scopes=list(_SCOPES))
+    if not creds.valid:
+        creds.refresh(Request())
     return creds
 
 
