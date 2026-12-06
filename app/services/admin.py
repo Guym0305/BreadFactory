@@ -141,6 +141,9 @@ def update_order(
     if lines is not None:
         _apply_order_lines(db, order, lines)
     db.commit()
+    from app.services.delivery_doc_backup import schedule_delivery_doc_sync
+
+    schedule_delivery_doc_sync(order.delivery_date)
     return get_admin_order(db, order.id)
 
 

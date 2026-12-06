@@ -1,0 +1,50 @@
+{% extends "he/base.html" %}
+{% block title %}גיבוי Google Docs · ניהול · לחם בהר{% endblock %}
+{% block body_class %}is-admin{% endblock %}
+
+{% block content %}
+  <section class="shell confirm admin-desk">
+    <p class="kicker">ניהול</p>
+    <h1>גיבוי Google Docs</h1>
+    <form class="admin-filter" method="get" action="/admin/delivery-doc">
+      <input type="hidden" name="lang" value="he">
+      <label>
+        <span>תאריך משלוח</span>
+        <select name="date" onchange="this.form.submit()">
+          {% for day in dates %}
+            <option value="{{ day.isoformat() }}" {% if selected_date == day %}selected{% endif %}>{{ day.isoformat() }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </form>
+    <p class="lede">{{ selected_date|delivery_label(lang) }} · רשימת משלוחים בעברית ב־Google Docs (מסמך נפרד לכל תאריך).</p>
+    {% if error %}
+      <p class="banner banner-error" role="alert">{{ error }}</p>
+    {% elif refreshed %}
+      <p class="banner banner-welcome" role="status">מסמך Google עודכן ממסד הנתונים.</p>
+    {% endif %}
+    {% if not backup_enabled %}
+      <p>יש להגדיר <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> בשרת כדי לאפשר גיבוי אוטומטי.</p>
+    {% elif doc_edit_url %}
+      <p class="admin-doc-actions">
+        <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">פתיחת מסמך Google</a>
+        <a class="pay-button print-list" href="{{ doc_print_url }}" target="_blank" rel="noopener noreferrer">הדפסה (PDF)</a>
+      </p>
+      <p class="admin-muted">אם תתבקשו התחברות, השתמשו בחשבון Google של בעל המסמך. ההדפסה פותחת קובץ PDF להדפסה.</p>
+      <form method="post" action="/admin/delivery-doc/refresh">
+        <input type="hidden" name="lang" value="he">
+        <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
+        <button class="pay-button" type="submit">רענון ממסד הנתונים</button>
+      </form>
+    {% else %}
+      <p>עדיין אין מסמך Google לתאריך משלוח זה.</p>
+      <form method="post" action="/admin/delivery-doc/refresh">
+        <input type="hidden" name="lang" value="he">
+        <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
+        <button class="pay-button" type="submit">יצירה / רענון מסמך Google</button>
+      </form>
+    {% endif %}
+    <p><a class="pay-button" href="/admin/delivery-list?lang=he&amp;date={{ selected_date.isoformat() }}">רשימת משלוחים באתר</a></p>
+    <p><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
+  </section>
+{% endblock %}

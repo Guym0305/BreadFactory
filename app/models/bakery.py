@@ -1,7 +1,7 @@
 import enum
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -52,6 +52,15 @@ class BakerySetting(Base):
 
     id = Column(Integer, primary_key=True)
     slot_capacity = Column(Integer, nullable=True)
+
+
+class DeliveryGoogleDoc(Base):
+    """One Google Doc backup per delivery Friday."""
+
+    __tablename__ = "delivery_google_docs"
+
+    delivery_date = Column(Date, primary_key=True)
+    google_doc_id = Column(String(64), nullable=False)
 
 
 class Customer(Base):

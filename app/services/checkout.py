@@ -113,6 +113,9 @@ def create_checkout(db: Session, data: CheckoutIn, user: User | None = None) -> 
     db.commit()
     db.refresh(order)
     db.refresh(customer)
+    from app.services.delivery_doc_backup import schedule_delivery_doc_sync
+
+    schedule_delivery_doc_sync(order.delivery_date)
     return order
 
 

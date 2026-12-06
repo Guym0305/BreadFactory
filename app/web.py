@@ -56,6 +56,12 @@ from app.services.cart import (
 )
 from app.services.variants import VARIANTS, line_title, offers_version
 from app.services.checkout import checkout_from_form, create_checkout
+from app.services.delivery_doc_backup import (
+    delivery_doc_id,
+    google_doc_edit_url,
+    google_doc_print_url,
+    sync_delivery_doc_blocking,
+)
 from app.services.errors import CheckoutError
 from app.services.orders import get_order, list_customer_orders
 from app.services.places import address_form_fields, registration_address
@@ -1241,6 +1247,73 @@ def admin_delivery_list(
             "dates": delivery_dates(db),
             "product_label": product_label,
             "status_value": _status_value,
+        },
+    )
+
+
+def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | None = None, refreshed: bool = False) -> dict:
+    backup_enabled = get_settings().google_docs_backup_enabled
+    doc_id = delivery_doc_id(db, selected) if backup_enabled else None
+    return {
+        "backup_enabled": backup_enabled,
+        "doc_id": doc_id,
+        "doc_edit_url": google_doc_edit_url(doc_id) if doc_id else None,
+        "doc_print_url": google_doc_print_url(doc_id) if doc_id else None,
+        "selected_date": selected,
+        "dates": delivery_dates(db),
+        "error": error,
+        "refreshed": refreshed,
+    }
+
+
+@router.get("/admin/delivery-doc")
+def admin_delivery_doc(
+    request: Request,
+    db: Session = Depends(get_db),
+    delivery_date: str | None = Query(default=None, alias="date"),
+):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    return render(
+        request,
+        "admin_delivery_doc.html",
+        {
+            "current_user": user,
+            **_admin_delivery_doc_context(db, selected),
+        },
+    )
+
+
+@router.post("/admin/delivery-doc/refresh")
+async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    _use_lang(request, _posted_lang(form))
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    selected = _parse_date(str(form.get("date") or "")) or cycle_for("coming")[1]
+    error = None
+    refreshed = False
+    try:
+        assert_same_origin(request)
+        if not get_settings().google_docs_backup_enabled:
+            error = t("admin_doc_backup_off")
+        else:
+            sync_delivery_doc_blocking(selected)
+            refreshed = True
+    except CheckoutError as exc:
+        error = exc.message
+    except Exception:
+        error = t("admin_doc_sync_failed")
+    return render(
+        request,
+        "admin_delivery_doc.html",
+        {
+            "current_user": user,
+            **_admin_delivery_doc_context(db, selected, error=error, refreshed=refreshed),
         },
     )
 

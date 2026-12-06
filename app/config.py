@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     grow_user_id: str = ""
     grow_api_url: str = "https://api.grow.co.il/v1/page/create"
     grow_webhook_secret: str = ""
+    # Google Docs backup (optional): path to service-account JSON, or leave empty to disable.
+    google_service_account_file: str = ""
+    google_doc_owner_email: str = "Guym0305@gmail.com"
 
     model_config = SettingsConfigDict(
         env_file=(".env", ".env.local"),
@@ -58,6 +61,10 @@ class Settings(BaseSettings):
     @property
     def grow_enabled(self) -> bool:
         return bool(self.grow_api_key.strip())
+
+    @property
+    def google_docs_backup_enabled(self) -> bool:
+        return bool(self.google_service_account_file.strip())
 
     @property
     def effective_session_epoch(self) -> str:

@@ -76,6 +76,8 @@ MESSAGES = {
         "admin_bad_line": "That order line could not be updated.",
         "admin_user_deleted": "User removed.",
         "admin_role_saved": "Admin access updated.",
+        "admin_doc_backup_off": "Google Docs backup is not configured on this server.",
+        "admin_doc_sync_failed": "Could not update the Google Doc. Check server logs.",
     },
     "he": {
         "enter_name": "הזינו שם.",
@@ -145,6 +147,8 @@ MESSAGES = {
         "admin_bad_line": "לא הצלחנו לעדכן את שורת ההזמנה.",
         "admin_user_deleted": "המשתמש הוסר.",
         "admin_role_saved": "הרשאת המנהל עודכנה.",
+        "admin_doc_backup_off": "גיבוי Google Docs לא מוגדר בשרת הזה.",
+        "admin_doc_sync_failed": "לא הצלחנו לעדכן את מסמך Google. בדקו את לוג השרת.",
     },
 }
 
