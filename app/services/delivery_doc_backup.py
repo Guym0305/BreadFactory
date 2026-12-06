@@ -240,27 +240,12 @@ def _create_new_document(drive, docs, title: str) -> str:
         created = docs.documents().create(body={"title": title}).execute()
         return str(created["documentId"])
 
-    if not folder_id:
-        raise ValueError(
-            "Service accounts cannot store files in personal Google Drive (storageQuotaExceeded). "
-            "For Guym0305@gmail.com, set GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and "
-            "GOOGLE_OAUTH_REFRESH_TOKEN on Cloud Run (run scripts/google_oauth_setup.py once locally). "
-            "Or use Google Workspace with a shared drive folder."
-        )
-    created = (
-        drive.files()
-        .create(
-            body={
-                "name": title,
-                "mimeType": "application/vnd.google-apps.document",
-                "parents": [folder_id],
-            },
-            fields="id",
-            supportsAllDrives=True,
-        )
-        .execute()
+    raise ValueError(
+        "OAuth is not configured on this server. Service accounts cannot create files in "
+        "personal Google Drive (storageQuotaExceeded). Run scripts/google_oauth_setup.py once, "
+        "then set GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and "
+        "GOOGLE_OAUTH_REFRESH_TOKEN on Cloud Run."
     )
-    return str(created["id"])
 
 
 def _user_oauth_credentials():
