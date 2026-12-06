@@ -22,7 +22,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> None:
     secrets = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRETS", str(ROOT / "client_secret.json"))
-    flow = InstalledAppFlow.from_client_secrets_file(secrets, SCOPES)
+    path = Path(secrets).expanduser()
+    if not path.is_file():
+        raise SystemExit(
+            "OAuth client JSON not found at:\n"
+            f"  {path}\n\n"
+            "Download it from Google Cloud Console:\n"
+            "  APIs & Services → Credentials → Create OAuth client ID → Desktop app → Download JSON\n\n"
+            "Then either:\n"
+            f"  - Save the file as: {ROOT / 'client_secret.json'}\n"
+            "  - Or set the real path (not the docs example):\n"
+            '      $env:GOOGLE_OAUTH_CLIENT_SECRETS="C:\\Users\\Guym\\Downloads\\client_secret_....json"\n'
+            "      python scripts/google_oauth_setup.py\n"
+        )
+    flow = InstalledAppFlow.from_client_secrets_file(str(path), SCOPES)
     creds = flow.run_local_server(port=0)
     print("Add these to Cloud Run (Secret Manager recommended):")
     print("GOOGLE_DOCS_BACKUP=true")
