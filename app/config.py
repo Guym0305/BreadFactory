@@ -33,11 +33,15 @@ class Settings(BaseSettings):
     grow_user_id: str = ""
     grow_api_url: str = "https://api.grow.co.il/v1/page/create"
     grow_webhook_secret: str = ""
-    # Google Docs backup (optional). Prefer Cloud Run service account + ADC (no JSON key).
+    # Google Docs backup (optional).
     google_docs_backup: bool = False
     google_service_account_file: str = ""
     google_doc_owner_email: str = "Guym0305@gmail.com"
-    # Drive folder ID (from the folder URL). Share that folder with the service account as Editor.
+    # Personal Gmail: OAuth refresh token (see scripts/google_oauth_setup.py). No service-account quota.
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    google_oauth_refresh_token: str = ""
+    # Optional folder ID (bare ID or Drive URL). With OAuth, use your own Drive folder (no SA sharing).
     google_drive_folder_id: str = ""
 
     model_config = SettingsConfigDict(
@@ -66,8 +70,20 @@ class Settings(BaseSettings):
         return bool(self.grow_api_key.strip())
 
     @property
+    def google_oauth_configured(self) -> bool:
+        return bool(
+            self.google_oauth_client_id.strip()
+            and self.google_oauth_client_secret.strip()
+            and self.google_oauth_refresh_token.strip()
+        )
+
+    @property
     def google_docs_backup_enabled(self) -> bool:
-        return self.google_docs_backup or bool(self.google_service_account_file.strip())
+        return (
+            self.google_docs_backup
+            or bool(self.google_service_account_file.strip())
+            or self.google_oauth_configured
+        )
 
     @property
     def effective_session_epoch(self) -> str:

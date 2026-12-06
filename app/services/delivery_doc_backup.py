@@ -186,9 +186,14 @@ def build_preamble(delivery_day: date, sheet: list[dict[str, Any]], totals: list
     return "\n".join(lines) + "\n"
 
 
+def uses_user_oauth() -> bool:
+    return get_settings().google_oauth_configured
+
+
 def backup_service_account_email() -> str | None:
     """Cloud Run / JSON key service account email (for Drive folder sharing)."""
-    if not get_settings().google_docs_backup_enabled:
+    settings = get_settings()
+    if not settings.google_docs_backup_enabled or settings.google_oauth_configured:
         return None
     try:
         creds = _google_credentials()
@@ -212,14 +217,35 @@ def _drive_folder_id() -> str:
     return normalize_drive_folder_id(get_settings().google_drive_folder_id)
 
 
-def _create_new_document(drive, title: str) -> str:
-    """Create a Google Doc in a Drive folder shared with the service account."""
+def _create_new_document(drive, docs, title: str) -> str:
+    """Create a Google Doc. Personal Gmail uses OAuth; service accounts need Workspace shared drives."""
+    settings = get_settings()
     folder_id = _drive_folder_id()
+
+    if settings.google_oauth_configured:
+        if folder_id:
+            created = (
+                drive.files()
+                .create(
+                    body={
+                        "name": title,
+                        "mimeType": "application/vnd.google-apps.document",
+                        "parents": [folder_id],
+                    },
+                    fields="id",
+                )
+                .execute()
+            )
+            return str(created["id"])
+        created = docs.documents().create(body={"title": title}).execute()
+        return str(created["documentId"])
+
     if not folder_id:
         raise ValueError(
-            "GOOGLE_DRIVE_FOLDER_ID is not set. Create a folder in Google Drive, "
-            "share it with the Cloud Run service account as Editor, and add the folder ID "
-            "to Cloud Run environment variables."
+            "Service accounts cannot store files in personal Google Drive (storageQuotaExceeded). "
+            "For Guym0305@gmail.com, set GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and "
+            "GOOGLE_OAUTH_REFRESH_TOKEN on Cloud Run (run scripts/google_oauth_setup.py once locally). "
+            "Or use Google Workspace with a shared drive folder."
         )
     created = (
         drive.files()
@@ -230,16 +256,41 @@ def _create_new_document(drive, title: str) -> str:
                 "parents": [folder_id],
             },
             fields="id",
+            supportsAllDrives=True,
         )
         .execute()
     )
     return str(created["id"])
 
 
+def _user_oauth_credentials():
+    settings = get_settings()
+    if not settings.google_oauth_configured:
+        return None
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+
+    creds = Credentials(
+        token=None,
+        refresh_token=settings.google_oauth_refresh_token.strip(),
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=settings.google_oauth_client_id.strip(),
+        client_secret=settings.google_oauth_client_secret.strip(),
+        scopes=list(_SCOPES),
+    )
+    if not creds.valid:
+        creds.refresh(Request())
+    return creds
+
+
 def _google_credentials():
     from google.auth import default as google_auth_default
     from google.auth.transport.requests import Request
     from google.oauth2 import service_account
+
+    user = _user_oauth_credentials()
+    if user is not None:
+        return user
 
     settings = get_settings()
     path = settings.google_service_account_file.strip()
@@ -256,9 +307,9 @@ def _get_or_create_doc_id(db: Session, delivery_day: date, *, docs, drive) -> st
     if row is not None:
         return row.google_doc_id
     title = doc_title(delivery_day)
-    doc_id = _create_new_document(drive, title)
+    doc_id = _create_new_document(drive, docs, title)
     owner = get_settings().google_doc_owner_email.strip()
-    if owner:
+    if owner and not get_settings().google_oauth_configured:
         try:
             drive.permissions().create(
                 fileId=doc_id,

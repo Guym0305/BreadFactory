@@ -1263,6 +1263,7 @@ def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | Non
         "doc_edit_url": google_doc_edit_url(doc_id) if doc_id else None,
         "doc_print_url": google_doc_print_url(doc_id) if doc_id else None,
         "drive_folder_configured": bool(normalize_drive_folder_id(settings.google_drive_folder_id)),
+        "oauth_configured": settings.google_oauth_configured,
         "service_account_email": backup_service_account_email() if backup_enabled else None,
         "selected_date": selected,
         "dates": delivery_dates(db),
