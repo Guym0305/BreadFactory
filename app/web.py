@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -57,11 +57,9 @@ from app.services.cart import (
 from app.services.variants import VARIANTS, line_title, offers_version
 from app.services.checkout import checkout_from_form, create_checkout
 from app.services.delivery_doc_backup import (
-    backup_service_account_email,
     delivery_doc_id,
+    export_google_doc_pdf,
     google_doc_edit_url,
-    google_doc_print_url,
-    normalize_drive_folder_id,
     sync_delivery_doc_blocking,
 )
 from app.services.errors import CheckoutError
@@ -1327,12 +1325,7 @@ def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | Non
     doc_id = delivery_doc_id(db, selected) if backup_enabled else None
     return {
         "backup_enabled": backup_enabled,
-        "doc_id": doc_id,
         "doc_edit_url": google_doc_edit_url(doc_id) if doc_id else None,
-        "doc_print_url": google_doc_print_url(doc_id) if doc_id else None,
-        "drive_folder_configured": bool(normalize_drive_folder_id(settings.google_drive_folder_id)),
-        "oauth_configured": settings.google_oauth_configured,
-        "service_account_email": backup_service_account_email() if backup_enabled else None,
         "selected_date": selected,
         "dates": delivery_dates(db),
         "error": error,
@@ -1390,6 +1383,70 @@ async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get
         {
             "current_user": user,
             **_admin_delivery_doc_context(db, selected, error=error, refreshed=refreshed),
+        },
+    )
+
+
+@router.get("/admin/delivery-doc/pdf")
+def admin_delivery_doc_pdf(
+    request: Request,
+    db: Session = Depends(get_db),
+    delivery_date: str | None = Query(default=None, alias="date"),
+):
+    lang = resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    if not get_settings().google_docs_backup_enabled:
+        return RedirectResponse(
+            redirect_path(f"/admin/delivery-doc?date={delivery_date or ''}", lang),
+            status_code=303,
+        )
+    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    doc_id = delivery_doc_id(db, selected)
+    if doc_id is None:
+        raise HTTPException(status_code=404, detail="No Google Doc for this delivery date")
+    try:
+        pdf = export_google_doc_pdf(doc_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Could not export Google Doc as PDF") from exc
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="delivery-{selected.isoformat()}.pdf"'},
+    )
+
+
+@router.get("/admin/delivery-doc/print")
+def admin_delivery_doc_print(
+    request: Request,
+    db: Session = Depends(get_db),
+    delivery_date: str | None = Query(default=None, alias="date"),
+):
+    lang = resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    if not get_settings().google_docs_backup_enabled:
+        return RedirectResponse(
+            redirect_path(f"/admin/delivery-doc?date={delivery_date or ''}", lang),
+            status_code=303,
+        )
+    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    doc_id = delivery_doc_id(db, selected)
+    if doc_id is None:
+        return RedirectResponse(
+            redirect_path(f"/admin/delivery-doc?date={selected.isoformat()}", lang),
+            status_code=303,
+        )
+    pdf_url = f"/admin/delivery-doc/pdf?date={selected.isoformat()}"
+    return render(
+        request,
+        "admin_delivery_doc_print.html",
+        {
+            "current_user": user,
+            "pdf_url": pdf_url,
+            "selected_date": selected,
         },
     )
 

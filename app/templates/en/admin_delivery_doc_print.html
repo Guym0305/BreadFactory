@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Print delivery doc · Admin</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=47">
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    iframe { border: 0; width: 100%; height: 100%; display: block; }
+    .no-print { padding: 0.75rem 1rem; }
+    @media print {
+      .no-print { display: none !important; }
+      html, body { height: auto; }
+      iframe { position: absolute; inset: 0; height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+  <p class="no-print"><button type="button" class="pay-button print-list" onclick="printDoc()">Print</button></p>
+  <iframe id="delivery-doc-pdf" src="{{ pdf_url }}" title="Delivery list PDF"></iframe>
+  <script>
+    function printDoc() {
+      const frame = document.getElementById("delivery-doc-pdf");
+      if (!frame || !frame.contentWindow) return;
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    }
+    document.getElementById("delivery-doc-pdf").addEventListener("load", function () {
+      setTimeout(printDoc, 400);
+    });
+  </script>
+</body>
+</html>

@@ -18,31 +18,19 @@
       </label>
     </form>
     <p class="lede">{{ selected_date|delivery_label(lang) }} · רשימת משלוחים בעברית ב־Google Docs (מסמך נפרד לכל תאריך).</p>
-    {% if backup_enabled %}
-      <div class="admin-muted setup-steps">
-        <p><strong>הגדרה בענן</strong> (פעם אחת):</p>
-        {% if oauth_configured %}
-          <p>OAuth מוגדר — המסמכים נוצרים בחשבון Google שלכם (Gmail אישי).</p>
-        {% else %}
-          <p><strong>Gmail אישי:</strong> חשבונות שירות לא יכולים להחזיק קבצים ב־Drive. להריץ <code>scripts/google_oauth_setup.py</code> ולהגדיר ב־Cloud Run את <code>GOOGLE_OAUTH_CLIENT_ID</code>, <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, <code>GOOGLE_OAUTH_REFRESH_TOKEN</code>.</p>
-          <p>אופציונלי: <code>GOOGLE_DRIVE_FOLDER_ID</code>{% if drive_folder_configured %} — מוגדר{% else %} — לא מוגדר{% endif %}.</p>
-        {% endif %}
-        <p>להפעיל <strong>Google Docs API</strong> ו־<strong>Google Drive API</strong> ב־<code>bread-factory-514112</code>.</p>
-      </div>
-    {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% elif refreshed %}
       <p class="banner banner-welcome" role="status">מסמך Google עודכן ממסד הנתונים.</p>
     {% endif %}
     {% if not backup_enabled %}
-      <p>ב־Cloud Run הגדירו <code>GOOGLE_DOCS_BACKUP=true</code> (חשבון שירות עם Docs/Drive, בלי מפתח JSON), או <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> לפיתוח מקומי.</p>
+      <p>גיבוי Google Docs לא זמין בשרת הזה. לצורך הפעלה פנו למנהל האתר.</p>
     {% elif doc_edit_url %}
       <p class="admin-doc-actions">
         <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">פתיחת מסמך Google</a>
-        <a class="pay-button print-list" href="{{ doc_print_url }}" target="_blank" rel="noopener noreferrer">הדפסה (PDF)</a>
+        <a class="pay-button print-list" href="/admin/delivery-doc/print?lang=he&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">הדפסה</a>
       </p>
-      <p class="admin-muted">אם תתבקשו התחברות, השתמשו בחשבון Google של בעל המסמך. ההדפסה פותחת קובץ PDF להדפסה.</p>
+      <p class="admin-muted">אם תתבקשו התחברות בעת פתיחת המסמך, השתמשו בחשבון Google של בעל המסמך.</p>
       <form method="post" action="/admin/delivery-doc/refresh">
         <input type="hidden" name="lang" value="he">
         <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">

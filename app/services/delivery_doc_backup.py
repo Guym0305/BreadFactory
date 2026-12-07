@@ -82,9 +82,22 @@ def google_doc_edit_url(doc_id: str) -> str:
     return f"https://docs.google.com/document/d/{doc_id}/edit"
 
 
-def google_doc_print_url(doc_id: str) -> str:
-    """Opens a PDF export suitable for printing in the browser."""
-    return f"https://docs.google.com/document/d/{doc_id}/export?format=pdf"
+def export_google_doc_pdf(doc_id: str) -> bytes:
+    """Export a Google Doc as PDF using server credentials."""
+    import io
+
+    from googleapiclient.discovery import build
+    from googleapiclient.http import MediaIoBaseDownload
+
+    creds = _google_credentials()
+    drive = build("drive", "v3", credentials=creds, cache_discovery=False)
+    request = drive.files().export_media(fileId=doc_id, mimeType="application/pdf")
+    buffer = io.BytesIO()
+    downloader = MediaIoBaseDownload(buffer, request)
+    done = False
+    while not done:
+        _, done = downloader.next_chunk()
+    return buffer.getvalue()
 
 
 def delivery_doc_id(db: Session, delivery_day: date) -> str | None:

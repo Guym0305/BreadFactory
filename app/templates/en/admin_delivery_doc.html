@@ -18,31 +18,19 @@
       </label>
     </form>
     <p class="lede">{{ selected_date|delivery_label(lang) }} · Hebrew delivery list in Google Docs (one document per date).</p>
-    {% if backup_enabled %}
-      <div class="admin-muted setup-steps">
-        <p><strong>Cloud setup</strong> (once):</p>
-        {% if oauth_configured %}
-          <p>OAuth is configured — docs are created in your Google account (personal Gmail).</p>
-        {% else %}
-          <p><strong>Personal Gmail:</strong> service accounts cannot own Drive files. Run <code>scripts/google_oauth_setup.py</code>, then set <code>GOOGLE_OAUTH_CLIENT_ID</code>, <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, and <code>GOOGLE_OAUTH_REFRESH_TOKEN</code> on Cloud Run{% if not oauth_configured %} <span>(not configured yet)</span>{% endif %}.</p>
-          <p>Optional: <code>GOOGLE_DRIVE_FOLDER_ID</code>{% if drive_folder_configured %} — configured{% else %} — not set (docs go to Drive root){% endif %}.</p>
-        {% endif %}
-        <p>Enable <strong>Google Docs API</strong> and <strong>Google Drive API</strong> on <code>bread-factory-514112</code>.</p>
-      </div>
-    {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% elif refreshed %}
       <p class="banner banner-welcome" role="status">Google Doc updated from the database.</p>
     {% endif %}
     {% if not backup_enabled %}
-      <p>Set <code>GOOGLE_DOCS_BACKUP=true</code> on Cloud Run (service account with Docs/Drive access, no JSON key), or <code>GOOGLE_SERVICE_ACCOUNT_FILE</code> for local dev.</p>
+      <p>Google Docs backup is not available on this server. Contact the site administrator if you need it.</p>
     {% elif doc_edit_url %}
       <p class="admin-doc-actions">
         <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">Open Google Doc</a>
-        <a class="pay-button print-list" href="{{ doc_print_url }}" target="_blank" rel="noopener noreferrer">Print (PDF)</a>
+        <a class="pay-button print-list" href="/admin/delivery-doc/print?lang=en&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">Print</a>
       </p>
-      <p class="admin-muted">Sign in to Google as the doc owner if prompted. Print opens a PDF export you can send to the printer.</p>
+      <p class="admin-muted">Sign in to Google as the doc owner if prompted when opening the document.</p>
       <form method="post" action="/admin/delivery-doc/refresh">
         <input type="hidden" name="lang" value="en">
         <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
