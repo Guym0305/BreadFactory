@@ -44,16 +44,13 @@
         <input name="price" required value="{{ form.get('price', '' if creating else '%.2f'|format(product.price)) }}">
       </label>
       <label>
-        <span>שעות תסיסה</span>
-        <input name="fermentation_hours" value="{{ form.get('fermentation_hours', '' if creating else (product.fermentation_hours or 0)) }}">
-      </label>
-      <label>
         <span>כתובת תמונה</span>
         <input name="image_url" maxlength="255" value="{{ form.get('image_url', product.image_url or '') }}">
       </label>
       <label>
-        <span>הגבלה של מוצר זה למשלוח אחד</span>
-        <input name="delivery_limit" inputmode="numeric" placeholder="ללא הגבלה נוספת" value="{{ form.get('delivery_limit', product.delivery_limit if product.delivery_limit is not none else '') }}">
+        <span>כמות מרבית למשלוח, לכל הלקוחות יחד</span>
+        <input name="delivery_limit" inputmode="numeric" placeholder="ללא הגבלה" value="{{ form.get('delivery_limit', product.delivery_limit if product.delivery_limit is not none else '') }}">
+        <span class="admin-muted">המספר הוא סך כל ההזמנות למשלוח אחד, לא כמות ללקוח בודד.</span>
       </label>
       <label class="admin-check">
         <input type="checkbox" name="counts_toward_capacity" value="1" {% if form.get('counts_toward_capacity', product.counts_toward_capacity) %}checked{% endif %}>
@@ -62,6 +59,10 @@
       <label class="admin-check">
         <input type="checkbox" name="is_frozen" value="1" {% if form.get('is_frozen', product.is_frozen) %}checked{% endif %}>
         <span>מוצר קפוא</span>
+      </label>
+      <label class="admin-check">
+        <input type="checkbox" name="is_chilled" value="1" {% if form.get('is_chilled', product.is_chilled) %}checked{% endif %}>
+        <span>מוצר לקירור</span>
       </label>
       <label class="admin-check">
         <input type="checkbox" name="is_active" value="1" {% if form.get('is_active', product.is_active) %}checked{% endif %}>

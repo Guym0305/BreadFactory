@@ -5,11 +5,11 @@
     <div class="hero-layout">
       <div class="hero-copy">
         <div class="brand-lockup">
-          <img class="brand-logo" src="/static/images/logo-mark.svg?v=6" alt="" width="544" height="544">
+          <img class="brand-logo" src="/static/images/logo-mark.png?v=7" alt="" width="873" height="888">
         </div>
         <h1 class="hero-title">לחמי מחמצת בעבודת יד</h1>
         <p class="hero-line">נאפים באהבה, מגיעים אליכם בשישי.</p>
-        <p class="lede">אנחנו אופים פעם בשבוע, במיוחד בשבילכם. ההזמנות נסגרות ביום רביעי בשעה 20:00, והלחמים יוצאים למשלוח או לאיסוף ביום שישי.</p>
+        <p class="lede">אנחנו אופים פעם בשבוע, במיוחד בשבילכם. ההזמנות נסגרות ביום רביעי בשעה 20:00, והלחמים יוצאים למשלוח או לאיסוף ביום שישי ליישובים הנבחרים.</p>
         <p class="hero-cta"><a class="pay-button" href="#the-bake">למבחר השבוע</a></p>
       </div>
       <figure class="hero-photo">
@@ -25,8 +25,12 @@
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
-    {% if deadline_closed and slots %}
-      <p class="banner banner-welcome" role="status">המשלוח הזה הוא ליום שישי הבא, {{ slots[0].day }} ב{{ slots[0].month }}. המועד להזמנה ליום שישי הזה עבר.</p>
+    {% if slots %}
+      {% if missed_deadline %}
+        <p class="banner banner-welcome" role="status">המשלוח הזה הוא ליום שישי הבא, {{ slots[0].day }} ב{{ slots[0].month }}. המועד להזמנה ליום שישי הזה עבר.</p>
+      {% else %}
+        <p class="banner banner-welcome" role="status">המשלוח הזה הוא ליום שישי הקרוב, {{ slots[0].day }} ב{{ slots[0].month }}.</p>
+      {% endif %}
     {% endif %}
     {% if slots %}
       {% set item = slots[0] %}
@@ -84,9 +88,11 @@
               {% endif %}
               {% if product.is_frozen %}
                 <p class="meta">קפוא</p>
+              {% elif product.is_chilled %}
+                <p class="meta">קירור</p>
               {% endif %}
               {% if product.delivery_limit is not none %}
-                <p class="meta">עד {{ product.delivery_limit }} למשלוח הזה.</p>
+                <p class="meta">עד {{ product.delivery_limit }} יחידות לכל הלקוחות במשלוח הזה.{% if product_remaining.get(product.id, product.delivery_limit) < product.delivery_limit %} נותרו {{ product_remaining.get(product.id, 0) }}.{% endif %}</p>
               {% endif %}
             </div>
             {% if product_sold_out.get(product.id) %}
@@ -147,4 +153,8 @@
       </div>
     </section>
   {% endif %}
+
+  <section class="shell event-note">
+    <p>יש לכם אירוע ואתם רוצים עוגה מיוחדת, מאפים מיוחדים או עמדת טאבון? <a href="tel:+972584601642">דברו איתנו</a>!</p>
+  </section>
 {% endblock %}

@@ -156,16 +156,18 @@ def read_cart(request: Request) -> Cart:
 
 def write_cart(response: Response, cart: Cart, user_id: int | None = None) -> None:
     lines = {key: qty for key, qty in cart.lines.items() if qty > 0}
-    if user_id is None or cart.delivery_date is None or not lines:
+    if cart.delivery_date is None or not lines:
         clear_cart(response)
         return
     parts = []
     for product_id, variant in sorted(lines):
         token = f"{product_id}@{variant}" if variant else str(product_id)
         parts.append(f"{token}={lines[(product_id, variant)]}")
-    payload = (
-        f"{_session_epoch()}:{user_id}:{cart.delivery_date.isoformat()}:{','.join(parts)}"
-    )
+    body = f"{cart.delivery_date.isoformat()}:{','.join(parts)}"
+    # A signed-in cart is tied to that user. A visitor with no account keeps
+    # the older "date:items" cookie, which is ignored once someone signs in.
+    owner = f"{user_id}:" if user_id is not None else ""
+    payload = f"{_session_epoch()}:{owner}{body}"
     response.set_cookie(
         CART_COOKIE,
         _sign(payload),

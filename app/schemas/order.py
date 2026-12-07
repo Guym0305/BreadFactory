@@ -36,6 +36,7 @@ class CheckoutIn(BaseModel):
     notes: str | None = None
     payment_method: str
     payment_other: str | None = None
+    alt_phone: str | None = None
     delivery_date: date
     lines: list[OrderLineIn]
 
@@ -56,6 +57,18 @@ class CheckoutIn(BaseModel):
         cleaned = re.sub(r"[\s\-()]", "", value.strip())
         if not PHONE_RE.fullmatch(cleaned):
             raise ValueError(t("phone"))
+        return cleaned
+
+    @field_validator("alt_phone")
+    @classmethod
+    def optional_alt_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = re.sub(r"[\s\-()]", "", value.strip())
+        if not cleaned:
+            return None
+        if not PHONE_RE.fullmatch(cleaned):
+            raise ValueError(t("alt_phone"))
         return cleaned
 
     @field_validator("email")

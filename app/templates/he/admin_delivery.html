@@ -26,7 +26,7 @@
         <ul class="packing-list">
           {% for row in totals %}
             <li>
-              <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">קפוא</span>{% endif %}</span>
+              <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">קפוא</span>{% elif row.chilled %} <span class="delivery-frozen">קירור</span>{% endif %}</span>
               <span class="packing-count">{{ row.quantity }}</span>
             </li>
           {% endfor %}
@@ -44,12 +44,13 @@
             <th>כמות</th>
             <th>אמצעי תשלום</th>
             <th>הערות</th>
+            <th>קירור</th>
           </tr>
         </thead>
         <tbody>
           {% for group in sheet %}
             <tr class="delivery-city">
-              <th colspan="7">{{ group.city }}</th>
+              <th colspan="8">{{ group.city }}</th>
             </tr>
             {% for row in group.rows %}
               {% set span = row.lines|length if row.lines else 1 %}
@@ -59,16 +60,27 @@
                     {% if loop.first %}
                       <td rowspan="{{ span }}">{{ row.name }}</td>
                       <td rowspan="{{ span }}">{{ row.address }}</td>
-                      <td rowspan="{{ span }}" class="delivery-phone">{{ row.phone }}</td>
+                      <td rowspan="{{ span }}" class="delivery-phone">{{ row.phone }}{% if row.alt_phone %}<br>נוסף: {{ row.alt_phone }}{% endif %}</td>
                     {% endif %}
                     <td>
                       {{ line_title(item.product, item.variant, lang) }}
-                      {% if item.product and item.product.is_frozen %}<span class="delivery-frozen">קפוא</span>{% endif %}
+                      {% if item.product and item.product.is_frozen %}<span class="delivery-frozen">קפוא</span>{% elif item.product and item.product.is_chilled %}<span class="delivery-frozen">קירור</span>{% endif %}
                     </td>
                     <td class="delivery-qty">{{ item.quantity }}</td>
                     {% if loop.first %}
                       <td rowspan="{{ span }}">{{ row.order.payment_method|payment_label(row.order.payment_other) or "—" }}</td>
                       <td rowspan="{{ span }}">{{ row.order.notes or "—" }}</td>
+                      <td rowspan="{{ span }}" class="delivery-cold">
+                        {% if row.cold %}
+                          <ul>
+                            {% for kept in row.cold %}
+                              <li>{{ line_title(kept.product, kept.variant, lang) }} <span class="delivery-qty">{{ kept.quantity }}</span>{% if kept.product.is_frozen %} <span class="delivery-frozen">קפוא</span>{% else %} <span class="delivery-frozen">קירור</span>{% endif %}</li>
+                            {% endfor %}
+                          </ul>
+                        {% else %}
+                          —
+                        {% endif %}
+                      </td>
                     {% endif %}
                   </tr>
                 {% endfor %}
@@ -76,11 +88,12 @@
                 <tr>
                   <td>{{ row.name }}</td>
                   <td>{{ row.address }}</td>
-                  <td class="delivery-phone">{{ row.phone }}</td>
+                  <td class="delivery-phone">{{ row.phone }}{% if row.alt_phone %}<br>נוסף: {{ row.alt_phone }}{% endif %}</td>
                   <td>—</td>
                   <td class="delivery-qty">—</td>
                   <td>{{ row.order.payment_method|payment_label(row.order.payment_other) or "—" }}</td>
                   <td>{{ row.order.notes or "—" }}</td>
+                  <td class="delivery-cold">—</td>
                 </tr>
               {% endif %}
             {% endfor %}

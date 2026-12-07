@@ -171,12 +171,12 @@ def _cleaned_product_fields(
     ingredients_en: str,
     ingredients_he: str,
     price: str,
-    fermentation_hours: str,
     image_url: str,
     is_active: bool,
     delivery_limit: str = "",
     counts_toward_capacity: bool = True,
     is_frozen: bool = False,
+    is_chilled: bool = False,
 ) -> dict[str, Any]:
     cleaned_en = name_en.strip()
     cleaned_he = name_he.strip()
@@ -188,12 +188,6 @@ def _cleaned_product_fields(
         raise CheckoutError(t("admin_bad_price")) from exc
     if amount < 0 or amount > 10_000:
         raise CheckoutError(t("admin_bad_price"))
-    try:
-        hours = int(str(fermentation_hours).strip() or "0")
-    except ValueError as exc:
-        raise CheckoutError(t("admin_bad_hours")) from exc
-    if hours < 0 or hours > 240:
-        raise CheckoutError(t("admin_bad_hours"))
     limit_text = str(delivery_limit).strip()
     if limit_text == "":
         limit = None
@@ -219,12 +213,12 @@ def _cleaned_product_fields(
         "ingredients_he": ingredients_he_clean,
         "ingredients": ingredients_en_clean or ingredients_he_clean,
         "price": amount,
-        "fermentation_hours": hours,
         "image_url": image_url.strip() or None,
         "is_active": is_active,
         "delivery_limit": limit,
         "counts_toward_capacity": counts_toward_capacity,
         "is_frozen": is_frozen,
+        "is_chilled": is_chilled,
     }
 
 
@@ -330,8 +324,8 @@ _PRINT_CITY_IDS = (
     "mevaseret-zion",
     "beit-nekofa",
     "kiryat-anavim",
-    "maale-hahamisha",
     "har-adar",
+    "maale-hahamisha",
     "yad-hashmona",
     "neve-ilan",
     "shoresh",
@@ -371,17 +365,29 @@ def _sheet_address(address: str) -> str:
     return text
 
 
+def _keep_rank(product: Product | None) -> int:
+    """Frozen first, then refrigerated, then everything else."""
+    if product is not None and product.is_frozen:
+        return 0
+    if product is not None and product.is_chilled:
+        return 1
+    return 2
+
+
+def _needs_cold(product: Product | None) -> bool:
+    return product is not None and (bool(product.is_frozen) or bool(product.is_chilled))
+
+
 def _sheet_items(order: Order, lang: str) -> list[OrderItem]:
     def sort_key(item: OrderItem) -> tuple:
         product = item.product
-        frozen = 0 if product is not None and product.is_frozen else 1
         if product is None:
             name = ""
         elif lang == "he":
             name = product.name_he or product.name_en or product.name or ""
         else:
             name = product.name_en or product.name_he or product.name or ""
-        return (frozen, name, item.id or 0)
+        return (_keep_rank(product), name, item.id or 0)
 
     return sorted(list(order.items or []), key=sort_key)
 
@@ -396,12 +402,15 @@ def delivery_sheet(orders: list[Order], lang: str | None = None) -> list[dict[st
             continue
         customer = order.customer
         city_id = _sheet_city(customer.address if customer is not None else "")
+        lines = _sheet_items(order, chosen)
         buckets.setdefault(city_id, []).append(
             {
                 "order": order,
-                "lines": _sheet_items(order, chosen),
+                "lines": lines,
+                "cold": [item for item in lines if _needs_cold(item.product)],
                 "name": (customer.full_name if customer is not None else "") or "—",
                 "phone": (customer.phone if customer is not None else "") or "—",
+                "alt_phone": (order.alt_phone or "").strip(),
                 "address": _sheet_address(customer.address if customer is not None else ""),
             }
         )
@@ -446,13 +455,14 @@ def packing_totals(orders: list[Order], lang: str | None = None) -> list[dict[st
                     "name": line_title(product, item.variant, chosen),
                     "quantity": 0,
                     "frozen": bool(product is not None and product.is_frozen),
+                    "chilled": bool(product is not None and product.is_chilled and not product.is_frozen),
                     "rank": _CATALOG_RANK.get(name_en, len(_CATALOG_RANK)),
                     "variant": variant,
                 }
                 totals[key] = row
             row["quantity"] += int(item.quantity or 0)
     rows = [row for row in totals.values() if row["quantity"]]
-    rows.sort(key=lambda row: (0 if row["frozen"] else 1, row["rank"], row["variant"], row["name"]))
+    rows.sort(key=lambda row: ((0 if row["frozen"] else 1 if row["chilled"] else 2), row["rank"], row["variant"], row["name"]))
     return rows
 
 

@@ -80,9 +80,14 @@
       const fulfillment = document.querySelector("[data-fulfillment]");
       if (fulfillment) {
         const pickup = form.querySelector('input[name="fulfillment"][value="pickup"]');
-        fulfillment.textContent = pickup && pickup.checked
-          ? form.dataset.pickupLabel || "Pickup"
-          : form.dataset.deliveryLabel || "Delivery";
+        const deliveryChoice = form.querySelector('input[name="fulfillment"][value="delivery"]');
+        if (pickup && pickup.checked) {
+          fulfillment.textContent = form.dataset.pickupLabel || "Pickup";
+        } else if (deliveryChoice && deliveryChoice.checked) {
+          fulfillment.textContent = form.dataset.deliveryLabel || "Delivery";
+        } else {
+          fulfillment.textContent = "";
+        }
       }
     };
 

@@ -19,6 +19,12 @@
           <span>טלפון</span>
           <span>{{ order.customer.phone }}</span>
         </li>
+        {% if order.alt_phone %}
+        <li>
+          <span>טלפון נוסף</span>
+          <span>{{ order.alt_phone }}</span>
+        </li>
+        {% endif %}
         {% for item in order.items %}
           <li>
             <span>{{ item.quantity }} × {{ line_title(item.product, item.variant, lang) }}</span>

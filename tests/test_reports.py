@@ -1,0 +1,209 @@
+import os
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+sys.path.insert(0, str(ROOT))
+
+db_path = ROOT / "data" / "test-reports.db"
+for suffix in ("", "-wal", "-shm"):
+    candidate = Path(str(db_path) + suffix)
+    if candidate.exists():
+        candidate.unlink()
+
+os.environ["DATABASE_URL"] = "sqlite:///./data/test-reports.db"
+os.environ["DATABASE_URL_UNPOOLED"] = ""
+os.environ["ADMIN_USERNAME"] = "Admin"
+os.environ["ADMIN_PASSWORD"] = "Admin"
+os.environ["SESSION_SECRET"] = "test-session-secret"
+
+from app.config import get_settings
+
+get_settings.cache_clear()
+
+from fastapi.testclient import TestClient
+
+from app.database import SessionLocal
+from app.main import app
+from app.models.bakery import Customer, Order, OrderItem, OrderStatus, Product, User
+from app.services.reports import bounds_for, build_report, customer_key, months_before
+
+
+def expect(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(message)
+
+
+def main() -> None:
+    today = date(2026, 12, 7)
+    expect(months_before(today, 2) == date(2026, 10, 7), "two months before 7 Dec is 7 Oct")
+    last_preset, last_start, last_end = bounds_for("last", today, None, None)
+    expect(
+        last_preset == "last" and last_start == date(2026, 11, 29) and last_end == date(2026, 12, 5),
+        "last week should be the previous Sunday through Saturday",
+    )
+
+    guest_a = Customer(full_name="A", phone="050-111-1111", email="a@example.com", address="-")
+    guest_a.user = User(username="a", is_guest=True, customer=guest_a)
+    guest_b = Customer(full_name="B", phone="0501111111", email="b@example.com", address="-")
+    guest_b.user = User(username="b", is_guest=True, customer=guest_b)
+    expect(customer_key(guest_a) == customer_key(guest_b), "guest orders with the same phone should match")
+    account = Customer(full_name="C", phone="0501111111", email="c@example.com", address="-")
+    account.id = 9
+    account.user = User(username="c", is_guest=False, customer=account)
+    expect(customer_key(account) == ("account", "9"), "an account is not grouped only by phone")
+
+    with TestClient(app):
+        pass
+    db = SessionLocal()
+    try:
+        loaf = db.query(Product).filter(Product.name_en == "Classic Country Sourdough").one()
+        cookie = db.query(Product).filter(Product.name_en == "Giant Brown-Butter Chocolate Chip Cookie").one()
+        guest = Customer(
+            full_name="אורח אחד",
+            phone="0525550101",
+            email="guest-report@example.com",
+            address="משלוח · הר אדר, 1",
+        )
+        db.add(guest)
+        db.flush()
+        db.add(User(username="guest_report", is_guest=True, customer_id=guest.id))
+        regular = Customer(
+            full_name="לקוחה קבועה",
+            phone="0525550102",
+            email="regular-report@example.com",
+            address="משלוח · הר אדר, 2",
+        )
+        db.add(regular)
+        db.flush()
+        db.add(User(username="regular_report", is_guest=False, customer_id=regular.id))
+        db.commit()
+
+        def add(customer, day, total, lines, status=OrderStatus.PAID):
+            order = Order(
+                customer_id=customer.id,
+                order_number=f"RPT-{day.strftime('%Y%m%d')}-{customer.id}-{int(total)}-{status.value}",
+                status=status,
+                delivery_date=datetime(day.year, day.month, day.day, 8, 0),
+                total_amount=total,
+            )
+            db.add(order)
+            db.flush()
+            for product, quantity, price in lines:
+                db.add(
+                    OrderItem(
+                        order_id=order.id,
+                        product_id=product.id,
+                        quantity=quantity,
+                        unit_price=price,
+                    )
+                )
+            db.commit()
+
+        add(guest, date(2026, 11, 6), 100, [(loaf, 2, 40), (cookie, 1, 20)])
+        add(guest, date(2026, 11, 13), 50, [(loaf, 1, 50)], OrderStatus.CANCELLED)
+        add(guest, date(2026, 12, 11), 80, [(loaf, 1, 80)])
+        add(regular, date(2026, 6, 5), 30, [(loaf, 1, 30)])
+        add(regular, date(2026, 7, 3), 30, [(loaf, 1, 30)])
+        add(regular, date(2026, 8, 7), 30, [(loaf, 1, 30)])
+        loaf.price = 99
+        db.commit()
+        loaf_id = loaf.id
+        cookie_id = cookie.id
+    finally:
+        db.close()
+
+    db = SessionLocal()
+    try:
+        november = build_report(
+            db,
+            tab="revenue",
+            preset="custom",
+            start=date(2026, 11, 1),
+            end=date(2026, 11, 30),
+            sort="qty",
+            product_id=loaf_id,
+            who="all",
+            lang="he",
+            today=today,
+        )
+        expect(november["revenue"]["orders"] == 1, "cancelled and future orders should stay out")
+        expect(november["revenue"]["total"] == 100, "revenue should use the saved order total")
+        expect(november["revenue"]["average"] == 100, "average should be the total divided by orders")
+        expect(november["revenue"]["fridays"][0]["products"] == 3, "product count should include every item")
+        products = {row["product_id"]: row for row in november["products"]}
+        expect(products[loaf_id]["quantity"] == 2, "sold quantity should come from the order line")
+        expect(products[loaf_id]["revenue"] == 80, "product revenue should keep the price from the order")
+        expect(products[cookie_id]["revenue"] == 20, "cookie revenue missing")
+        expect(november["products"][0]["product_id"] == loaf_id, "default sort should be quantity")
+        by_money = build_report(
+            db,
+            tab="products",
+            preset="custom",
+            start=date(2026, 11, 1),
+            end=date(2026, 11, 30),
+            sort="revenue",
+            product_id=None,
+            who="all",
+            lang="he",
+            today=today,
+        )
+        expect(by_money["products"][0]["revenue"] >= by_money["products"][1]["revenue"], "revenue sort failed")
+        expect(november["product_fridays"][0]["quantity"] == 2, "Friday breakdown should use the saved quantity")
+
+        customers = build_report(
+            db,
+            tab="customers",
+            preset="month",
+            start=None,
+            end=None,
+            sort="qty",
+            product_id=None,
+            who="all",
+            lang="he",
+            today=today,
+        )["customers"]
+        by_name = {row["name"]: row for row in customers}
+        expect(by_name["אורח אחד"]["orders"] == 1, "guest should not include the future or cancelled order")
+        expect(by_name["אורח אחד"]["guest"] is True, "guest should be marked by phone")
+        expect(by_name["לקוחה קבועה"]["lapsed"] is True, "three old deliveries should be a lapsed regular")
+        lapsed = build_report(
+            db,
+            tab="customers",
+            preset="month",
+            start=None,
+            end=None,
+            sort="qty",
+            product_id=None,
+            who="lapsed",
+            lang="he",
+            today=today,
+        )["customers"]
+        expect(len(lapsed) == 1 and lapsed[0]["name"] == "לקוחה קבועה", "lapsed filter should keep only that customer")
+    finally:
+        db.close()
+
+    with TestClient(app) as client:
+        client.post(
+            "/login",
+            data={"username": "Admin", "password": "Admin", "lang": "he", "next": "/admin/reports"},
+            follow_redirects=False,
+        )
+        page = client.get("/admin/reports?lang=he&range=prev")
+        expect(page.status_code == 200, "reports page missing")
+        expect("הכנסות" in page.text and "מכירות לפי מוצר" in page.text and "לקוחות" in page.text, "report tabs missing")
+        expect("שבוע שעבר" in page.text, "last week should be one of the date ranges")
+        expect("₪100" in page.text, "November revenue missing from the page")
+        expect("tab=products" in page.text and "range=prev" in page.text, "the date range should stay on the other tab")
+        month = client.get("/admin/reports?lang=he&range=month")
+        expect("אין הזמנות בטווח התאריכים שנבחר" in month.text, "a month with no arrived delivery should say so")
+        people = client.get("/admin/reports?lang=he&tab=customers&who=lapsed")
+        expect("קבוע · מעל חודשיים ללא הזמנה" in people.text, "lapsed status missing")
+        expect("לקוחה קבועה" in people.text, "lapsed customer missing")
+    print("reports ok")
+
+
+if __name__ == "__main__":
+    main()

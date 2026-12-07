@@ -24,7 +24,7 @@
       <ul class="packing-list">
         {% for row in totals %}
           <li>
-            <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">קפוא</span>{% endif %}</span>
+            <span class="packing-name">{{ row.name }}{% if row.frozen %} <span class="delivery-frozen">קפוא</span>{% elif row.chilled %} <span class="delivery-frozen">קירור</span>{% endif %}</span>
             <span class="packing-count">{{ row.quantity }}</span>
           </li>
         {% endfor %}

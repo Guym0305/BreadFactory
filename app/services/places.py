@@ -74,6 +74,16 @@ def _split_place(rest: str, places: tuple[Place, ...]) -> tuple[Place | None, st
     return None, rest
 
 
+def _street_and_number(value: str) -> str:
+    """A delivery address needs both a street name and a house number."""
+    cleaned = normalize_address(value)
+    has_number = any(character.isdigit() for character in cleaned)
+    has_name = any(character.isalpha() for character in cleaned)
+    if not has_number or not has_name:
+        raise CheckoutError(t("enter_full_address"))
+    return cleaned
+
+
 def registration_address(
     fulfillment: str,
     delivery_city: str,
@@ -86,7 +96,7 @@ def registration_address(
         place = _DELIVERY.get((delivery_city or "").strip())
         if place is None:
             raise CheckoutError(t("choose_city"))
-        street = normalize_address(street_address)
+        street = _street_and_number(street_address)
         return f"{t('fulfillment_delivery')} · {place.label()}, {street}"
     if kind == "pickup":
         place = _PICKUP.get((pickup_point or "").strip())

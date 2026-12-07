@@ -36,8 +36,10 @@ def checkout_from_form(form) -> CheckoutIn:
             str(form.get("pickup_point") or ""),
             str(form.get("street_address") or ""),
         )
-    else:
+    elif str(form.get("address") or "").strip():
         address = str(form.get("address") or "")
+    else:
+        raise CheckoutError(t("choose_fulfillment"))
 
     return parse_checkout(
         {
@@ -45,6 +47,7 @@ def checkout_from_form(form) -> CheckoutIn:
             "phone": form.get("phone", ""),
             "email": form.get("email", ""),
             "address": address,
+            "alt_phone": form.get("alt_phone", "") if fulfillment == "delivery" else "",
             "notes": form.get("notes", ""),
             "payment_method": form.get("payment_method", ""),
             "payment_other": form.get("payment_other", ""),
@@ -97,6 +100,7 @@ def create_checkout(db: Session, data: CheckoutIn, user: User | None = None) -> 
         payment_method=data.payment_method,
         payment_other=data.payment_other,
         payment_url=None,
+        alt_phone=data.alt_phone,
     )
     db.add(order)
     db.flush()

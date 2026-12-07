@@ -15,7 +15,7 @@
     {% endif %}
     <dl class="admin-meta">
       <div><dt>Customer</dt><dd>{{ order.customer.full_name if order.customer else "—" }}</dd></div>
-      <div><dt>Phone</dt><dd>{{ order.customer.phone if order.customer else "—" }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ order.customer.phone if order.customer else "—" }}{% if order.alt_phone %} · Also: {{ order.alt_phone }}{% endif %}</dd></div>
       <div><dt>Address</dt><dd>{{ order.customer.address if order.customer else "—" }}</dd></div>
       <div><dt>Delivery</dt><dd>{{ order.delivery_date.date().isoformat() }}</dd></div>
       <div><dt>Total</dt><dd>₪{{ '%.2f'|format(order.total_amount) }}</dd></div>

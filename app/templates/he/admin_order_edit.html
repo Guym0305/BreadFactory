@@ -15,7 +15,7 @@
     {% endif %}
     <dl class="admin-meta">
       <div><dt>לקוח</dt><dd>{{ order.customer.full_name if order.customer else "—" }}</dd></div>
-      <div><dt>טלפון</dt><dd>{{ order.customer.phone if order.customer else "—" }}</dd></div>
+      <div><dt>טלפון</dt><dd>{{ order.customer.phone if order.customer else "—" }}{% if order.alt_phone %} · נוסף: {{ order.alt_phone }}{% endif %}</dd></div>
       <div><dt>כתובת</dt><dd>{{ order.customer.address if order.customer else "—" }}</dd></div>
       <div><dt>משלוח</dt><dd>{{ order.delivery_date.date().isoformat() }}</dd></div>
       <div><dt>סה״כ</dt><dd>₪{{ '%.2f'|format(order.total_amount) }}</dd></div>

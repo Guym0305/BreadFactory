@@ -472,6 +472,17 @@ h1.brand-display {
   font-size: 1.15rem;
 }
 
+.cart-when p {
+  margin: 0;
+}
+
+.cart-when .cart-when-note {
+  margin-top: 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 .schedule {
   max-width: 62.5rem;
   margin: 0.15rem auto 0;
@@ -662,6 +673,22 @@ html[lang="he"] .week-label {
 .catalog-rule {
   border-bottom: 1px solid var(--color-clay);
   margin: 0 0 1.5rem;
+}
+
+.event-note {
+  padding: 0.25rem 0 2.75rem;
+  text-align: center;
+}
+
+.event-note p {
+  margin: 0 auto;
+  max-width: 36rem;
+  line-height: 1.55;
+}
+
+.event-note a {
+  border-bottom: 1px solid var(--color-gold);
+  text-decoration: none;
 }
 
 .visually-hidden {
@@ -1091,16 +1118,20 @@ html[lang="he"] .fulfillment legend {
   min-width: 0;
 }
 
+.fulfillment-panel.is-delivery,
 .fulfillment-panel.is-pickup {
   display: none;
 }
 
-.fulfillment:has(input[value="pickup"]:checked) .fulfillment-panel.is-delivery {
-  display: none;
-}
-
+.fulfillment:has(input[value="delivery"]:checked) .fulfillment-panel.is-delivery,
 .fulfillment:has(input[value="pickup"]:checked) .fulfillment-panel.is-pickup {
   display: grid;
+}
+
+.delivery-home-note {
+  margin: 0.15rem 0 0;
+  color: var(--color-olive);
+  font-size: 0.95rem;
 }
 
 .street-address.is-waiting {
@@ -1259,6 +1290,116 @@ button.text-button {
   vertical-align: top;
 }
 
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+}
+
+.report-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--color-clay);
+  text-decoration: none;
+}
+
+.report-tabs a[aria-current="page"] {
+  border-color: var(--color-olive);
+  background: rgba(62, 74, 52, 0.08);
+}
+
+.report-range {
+  max-width: 42rem;
+}
+
+.report-custom {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.report-custom[hidden] {
+  display: none;
+}
+
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.report-metrics article {
+  border: 1px solid var(--color-clay);
+  padding: 0.85rem 1rem;
+}
+
+.report-metrics p {
+  margin: 0;
+  color: var(--color-olive);
+  font-size: 0.9rem;
+}
+
+.report-metrics strong {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+}
+
+.report-bars {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.report-bars li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 14rem) 1fr auto;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.report-bar-track {
+  display: block;
+  height: 0.7rem;
+  background: rgba(196, 184, 165, 0.45);
+}
+
+.report-bar-track span {
+  display: block;
+  height: 100%;
+  background: var(--color-olive);
+}
+
+.report-flag {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--color-error);
+  background: rgba(180, 35, 24, 0.1);
+  color: var(--color-error);
+  font-size: 0.9rem;
+}
+
+.admin-table tr.is-selected td {
+  background: rgba(62, 74, 52, 0.08);
+}
+
+@media (max-width: 700px) {
+  .report-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .report-bars li {
+    grid-template-columns: 1fr;
+  }
+}
+
 .admin-meta {
   display: grid;
   gap: 0.65rem;
@@ -1359,6 +1500,16 @@ button.text-button {
   letter-spacing: 0.02em;
 }
 
+.delivery-cold ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery-cold li + li {
+  margin-top: 0.25rem;
+}
+
 .sheet-switch {
   margin: 0 0 0.75rem;
 }
@@ -1412,7 +1563,7 @@ button.text-button {
   }
 
   .delivery-sheet {
-    font-size: 11pt;
+    font-size: 10pt;
   }
 
   .delivery-sheet th,

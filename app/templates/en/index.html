@@ -5,11 +5,11 @@
     <div class="hero-layout">
       <div class="hero-copy">
         <div class="brand-lockup">
-          <img class="brand-logo" src="/static/images/logo-mark.svg?v=6" alt="" width="544" height="544">
+          <img class="brand-logo" src="/static/images/logo-mark.png?v=7" alt="" width="873" height="888">
         </div>
         <h1 class="hero-title">Handcrafted Sourdough Bread</h1>
         <p class="hero-line">Baked with love, delivered on Friday.</p>
-        <p class="lede">We bake once a week, just for you. Orders close on Wednesday at 20:00, and the bread goes out for delivery or pickup on Friday.</p>
+        <p class="lede">We bake once a week, just for you. Orders close on Wednesday at 20:00, and the bread goes out for delivery or pickup on Friday to the selected towns.</p>
         <p class="hero-cta"><a class="pay-button" href="#the-bake">Shop this week's bake</a></p>
       </div>
       <figure class="hero-photo">
@@ -25,8 +25,12 @@
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
-    {% if deadline_closed and slots %}
-      <p class="banner banner-welcome" role="status">This delivery is for next Friday, {{ slots[0].day }} {{ slots[0].month }}. The deadline for this Friday has passed.</p>
+    {% if slots %}
+      {% if missed_deadline %}
+        <p class="banner banner-welcome" role="status">This delivery is for next Friday, {{ slots[0].day }} {{ slots[0].month }}. The deadline for this Friday has passed.</p>
+      {% else %}
+        <p class="banner banner-welcome" role="status">This delivery is for the coming Friday, {{ slots[0].day }} {{ slots[0].month }}.</p>
+      {% endif %}
     {% endif %}
     {% if slots %}
       {% set item = slots[0] %}
@@ -84,9 +88,11 @@
               {% endif %}
               {% if product.is_frozen %}
                 <p class="meta">Frozen</p>
+              {% elif product.is_chilled %}
+                <p class="meta">Chilled</p>
               {% endif %}
               {% if product.delivery_limit is not none %}
-                <p class="meta">Up to {{ product.delivery_limit }} for this delivery.</p>
+                <p class="meta">Up to {{ product.delivery_limit }} in total for this delivery.{% if product_remaining.get(product.id, product.delivery_limit) < product.delivery_limit %} {{ product_remaining.get(product.id, 0) }} left.{% endif %}</p>
               {% endif %}
             </div>
             {% if product_sold_out.get(product.id) %}
@@ -147,4 +153,8 @@
       </div>
     </section>
   {% endif %}
+
+  <section class="shell event-note">
+    <p>Planning an event and want a special cake, special pastries, or a taboon station? <a href="tel:+972584601642">Talk to us</a>!</p>
+  </section>
 {% endblock %}

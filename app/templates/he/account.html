@@ -33,16 +33,16 @@
           <span>דוא״ל</span>
           <input name="email" type="email" required maxlength="100" autocomplete="email" value="{{ saved.get('email', '') }}">
         </label>
-        {% set fulfillment = saved.get('fulfillment', 'delivery') %}
+        {% set fulfillment = saved.get('fulfillment', '') %}
         <fieldset class="fulfillment">
           <legend>איך לקבל את ההזמנה</legend>
           <div class="fulfillment-choices">
             <label class="fulfillment-choice">
-              <input type="radio" name="fulfillment" value="delivery" {% if fulfillment != 'pickup' %}checked{% endif %}>
+              <input type="radio" name="fulfillment" value="delivery" required {% if fulfillment == 'delivery' %}checked{% endif %}>
               <span>משלוח</span>
             </label>
             <label class="fulfillment-choice">
-              <input type="radio" name="fulfillment" value="pickup" {% if fulfillment == 'pickup' %}checked{% endif %}>
+              <input type="radio" name="fulfillment" value="pickup" required {% if fulfillment == 'pickup' %}checked{% endif %}>
               <span>איסוף עצמי</span>
             </label>
           </div>
@@ -57,7 +57,7 @@
           </label>
           <label class="fulfillment-panel is-delivery street-address{% if not saved.get('delivery_city') %} is-waiting{% endif %}">
             <span>כתובת</span>
-            <textarea name="street_address" maxlength="500" rows="2" autocomplete="street-address">{{ saved.get('street_address', '') }}</textarea>
+            <textarea name="street_address" maxlength="500" rows="2" autocomplete="street-address" placeholder="רחוב ומספר בית">{{ saved.get('street_address', '') }}</textarea>
           </label>
           <label class="fulfillment-panel is-pickup">
             <span>נקודת איסוף</span>
@@ -76,15 +76,20 @@
             var pickup = form.querySelector('select[name="pickup_point"]');
             var street = form.querySelector('textarea[name="street_address"]');
             function sync() {
+              var isDelivery = form.querySelector('input[value="delivery"]').checked;
               var isPickup = form.querySelector('input[value="pickup"]').checked;
               var hasCity = Boolean(delivery.value);
-              delivery.disabled = isPickup;
+              var altPhone = form.querySelector('input[name="alt_phone"]');
+              delivery.disabled = !isDelivery;
               pickup.disabled = !isPickup;
-              delivery.required = !isPickup;
+              delivery.required = isDelivery;
               pickup.required = isPickup;
-              street.disabled = isPickup || !hasCity;
-              street.required = !isPickup && hasCity;
+              street.disabled = !isDelivery || !hasCity;
+              street.required = isDelivery && hasCity;
               street.closest("label").classList.toggle("is-waiting", !hasCity);
+              if (altPhone) {
+                altPhone.disabled = !isDelivery;
+              }
             }
             form.querySelectorAll('input[name="fulfillment"]').forEach(function (input) {
               input.addEventListener("change", sync);

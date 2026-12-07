@@ -28,7 +28,6 @@
             <th>הזמנה</th>
             <th>משלוח</th>
             <th>לקוח</th>
-            <th>סטטוס</th>
             <th>סה״כ</th>
             <th></th>
           </tr>
@@ -39,12 +38,11 @@
               <td>{{ order.order_number }}</td>
               <td>{{ order.delivery_date.date().isoformat() }}</td>
               <td>{{ order.customer.full_name if order.customer else "—" }}</td>
-              <td>{{ status_value(order) }}</td>
               <td>₪{{ '%.2f'|format(order.total_amount) }}</td>
               <td><a href="/admin/orders/{{ order.id }}?lang=he">עריכה</a></td>
             </tr>
           {% else %}
-            <tr><td colspan="6">אין הזמנות עדיין.</td></tr>
+            <tr><td colspan="5">אין הזמנות עדיין.</td></tr>
           {% endfor %}
         </tbody>
       </table>

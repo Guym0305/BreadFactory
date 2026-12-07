@@ -32,9 +32,10 @@
           <tr>
             <th>שם</th>
             <th>מחיר</th>
-            <th>הגבלה</th>
+            <th>כמות למשלוח</th>
             <th>מכסה כללית</th>
             <th>קפוא</th>
+            <th>קירור</th>
             <th>פעיל</th>
             <th></th>
           </tr>
@@ -44,9 +45,10 @@
             <tr>
               <td>{{ product_label(product, lang) }}</td>
               <td>₪{{ '%.2f'|format(product.price) }}</td>
-              <td>{% if product.delivery_limit is not none %}{{ product.delivery_limit }}{% else %}—{% endif %}</td>
+              <td>{% if product.delivery_limit is not none %}{{ product_taken.get(product.id, 0) }} מתוך {{ product.delivery_limit }}{% else %}—{% endif %}</td>
               <td>{% if product.counts_toward_capacity %}כן{% else %}לא{% endif %}</td>
               <td>{% if product.is_frozen %}כן{% else %}לא{% endif %}</td>
+              <td>{% if product.is_chilled %}כן{% else %}לא{% endif %}</td>
               <td>{% if product.is_active %}כן{% else %}לא{% endif %}</td>
               <td class="product-actions">
                 <a href="/admin/products/{{ product.id }}?lang=he">עריכה</a>
@@ -57,7 +59,7 @@
               </td>
             </tr>
           {% else %}
-            <tr><td colspan="7">אין מוצרים עדיין.</td></tr>
+            <tr><td colspan="8">אין מוצרים עדיין.</td></tr>
           {% endfor %}
         </tbody>
       </table>

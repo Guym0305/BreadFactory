@@ -13,7 +13,9 @@ BAKERY_TZ = ZoneInfo("Asia/Jerusalem")
 # Orders for this Friday close on Wednesday at 20:00. Delivery is Friday.
 WEDNESDAY = 2
 THURSDAY = 3
+FRIDAY = 4
 ORDER_CUTOFF = time(20, 0)
+MISSED_NOTICE_UNTIL = time(18, 0)
 ORDER_CUTOFF_LABEL = "20:00"
 DELIVERY_WINDOW = "8:00–12:00"
 WEEKDAYS = {
@@ -139,6 +141,18 @@ def ordering_closed(now: datetime | None = None) -> bool:
     """True from Wednesday at 20:00, once this Friday can no longer be ordered."""
     _, coming = coming_cycle(now)
     return coming != this_weeks_friday(now)
+
+
+def missed_deadline_notice(now: datetime | None = None) -> bool:
+    """The 'this Friday has passed' note, from Wednesday 20:00 until Friday 18:00."""
+    current = _as_bakery_time(now)
+    weekday = current.weekday()
+    clock = current.time()
+    if weekday == WEDNESDAY and clock >= ORDER_CUTOFF:
+        return True
+    if weekday == THURSDAY:
+        return True
+    return weekday == FRIDAY and clock < MISSED_NOTICE_UNTIL
 
 
 def cycle_for(week: str, now: datetime | None = None) -> tuple[date, date]:
@@ -283,10 +297,9 @@ def find_slot(db: Session, day: date | None) -> DeliverySlot:
     if day is None:
         raise CheckoutError(t("choose_morning"))
     now = bakery_now()
-    for week in ("coming", "next"):
-        for slot in list_slots(db, now, week=week):
-            if slot.date == day:
-                return slot
+    for slot in list_slots(db, now, week="coming"):
+        if slot.date == day:
+            return slot
     raise CheckoutError(t("choose_morning"))
 
 

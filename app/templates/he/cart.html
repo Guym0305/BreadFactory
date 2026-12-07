@@ -14,37 +14,11 @@
     {% if reordered_skipped %}
       <p class="banner" role="status">חלק מהפריטים מההזמנה הזו כבר לא זמינים.</p>
     {% endif %}
-    {% if deadline_closed and choices %}
-      <p class="banner banner-welcome" role="status">המשלוח הזה הוא ליום שישי הבא, {{ choices[0].slot.day }} ב{{ choices[0].slot.month }}. המועד להזמנה ליום שישי הזה עבר.</p>
-      <div class="delivery-options">
-        <div class="delivery-option is-selected">
-          <div>
-            <p class="week-label">יום שישי הבא</p>
-            <p class="week-date">{{ choices[0].slot.weekday }}</p>
-            <p>{{ choices[0].slot.day }} ב{{ choices[0].slot.month }}</p>
-          </div>
-        </div>
+    {% if choices %}
+      <div class="banner banner-welcome cart-when" role="status">
+        <p>{% if missed_deadline %}המשלוח הזה הוא ליום שישי הבא, {{ choices[0].slot.day }} ב{{ choices[0].slot.month }}, בין השעות {{ choices[0].slot.window }}. המועד להזמנה ליום שישי הזה עבר.{% else %}המשלוח הוא ליום שישי, {{ choices[0].slot.day }} ב{{ choices[0].slot.month }}, בין השעות {{ choices[0].slot.window }}.{% endif %}</p>
+        <p class="cart-when-note">שימו לב: מישהו צריך להיות בבית כדי לקבל את המשלוח. אם ייתכן שלא תהיו, השאירו מספר טלפון נוסף.</p>
       </div>
-    {% elif choices %}
-      <form class="delivery-choice" action="/cart/delivery" method="post">
-        <input type="hidden" name="lang" value="he">
-        <fieldset>
-          <legend>משלוח</legend>
-          <div class="delivery-options">
-            {% for choice in choices %}
-              <label class="delivery-option">
-                <input type="radio" name="delivery_date" value="{{ choice.slot.date }}" {% if choice.slot.date == selected_delivery %}checked{% endif %}>
-                <span>
-                  <span class="week-label">{% if choice.key == 'coming' %}יום שישי הזה{% else %}יום שישי שאחריו{% endif %}</span>
-                  <span class="week-date">{{ choice.slot.weekday }}</span>
-                  <span>{{ choice.slot.day }} ב{{ choice.slot.month }}</span>
-                </span>
-              </label>
-            {% endfor %}
-          </div>
-        </fieldset>
-        <button class="text-button" type="submit">שמירת מועד המשלוח</button>
-      </form>
     {% endif %}
     {% if not lines %}
       <div class="cart-empty">
@@ -52,8 +26,6 @@
         <p>אפשר לשלוח הזמנה בלי חשבון. <a href="/login?lang=he&amp;next=/cart">יש חשבון? התחברו</a> כדי למלא את הפרטים השמורים.</p>
         <p><a class="pay-button" href="/?lang=he#the-bake">למבחר השבוע</a></p>
       </div>
-    {% elif slot %}
-      <p class="meta">{{ slot.label }} · {{ slot.window }}</p>
     {% endif %}
 
     {% if lines %}
@@ -115,16 +87,16 @@
           <span>דוא״ל</span>
           <input name="email" type="email" required maxlength="100" autocomplete="email" value="{{ saved.get('email', '') }}">
         </label>
-        {% set fulfillment = saved.get('fulfillment', 'delivery') %}
+        {% set fulfillment = saved.get('fulfillment', '') %}
         <fieldset class="fulfillment">
           <legend>איך לקבל את ההזמנה</legend>
           <div class="fulfillment-choices">
             <label class="fulfillment-choice">
-              <input type="radio" name="fulfillment" value="delivery" {% if fulfillment != 'pickup' %}checked{% endif %}>
+              <input type="radio" name="fulfillment" value="delivery" required {% if fulfillment == 'delivery' %}checked{% endif %}>
               <span>משלוח</span>
             </label>
             <label class="fulfillment-choice">
-              <input type="radio" name="fulfillment" value="pickup" {% if fulfillment == 'pickup' %}checked{% endif %}>
+              <input type="radio" name="fulfillment" value="pickup" required {% if fulfillment == 'pickup' %}checked{% endif %}>
               <span>איסוף עצמי</span>
             </label>
           </div>
@@ -139,7 +111,11 @@
           </label>
           <label class="fulfillment-panel is-delivery street-address{% if not saved.get('delivery_city') %} is-waiting{% endif %}">
             <span>כתובת</span>
-            <textarea name="street_address" maxlength="500" rows="2" autocomplete="street-address">{{ saved.get('street_address', '') }}</textarea>
+            <textarea name="street_address" maxlength="500" rows="2" autocomplete="street-address" placeholder="רחוב ומספר בית">{{ saved.get('street_address', '') }}</textarea>
+          </label>
+          <label class="fulfillment-panel is-delivery">
+            <span>טלפון נוסף <em>רשות</em></span>
+            <input name="alt_phone" type="tel" maxlength="20" autocomplete="tel" value="{{ saved.get('alt_phone', '') }}">
           </label>
           <label class="fulfillment-panel is-pickup">
             <span>נקודת איסוף</span>
@@ -158,15 +134,20 @@
             var pickup = form.querySelector('select[name="pickup_point"]');
             var street = form.querySelector('textarea[name="street_address"]');
             function sync() {
+              var isDelivery = form.querySelector('input[value="delivery"]').checked;
               var isPickup = form.querySelector('input[value="pickup"]').checked;
               var hasCity = Boolean(delivery.value);
-              delivery.disabled = isPickup;
+              var altPhone = form.querySelector('input[name="alt_phone"]');
+              delivery.disabled = !isDelivery;
               pickup.disabled = !isPickup;
-              delivery.required = !isPickup;
+              delivery.required = isDelivery;
               pickup.required = isPickup;
-              street.disabled = isPickup || !hasCity;
-              street.required = !isPickup && hasCity;
+              street.disabled = !isDelivery || !hasCity;
+              street.required = isDelivery && hasCity;
               street.closest("label").classList.toggle("is-waiting", !hasCity);
+              if (altPhone) {
+                altPhone.disabled = !isDelivery;
+              }
             }
             form.querySelectorAll('input[name="fulfillment"]').forEach(function (input) {
               input.addEventListener("change", sync);
@@ -232,8 +213,7 @@
             {% endfor %}
           </ul>
           <p><span data-count>0 כיכרות</span> · <span data-total>₪0</span></p>
-          <p data-fulfillment>{% if saved.get('fulfillment') == 'pickup' %}איסוף עצמי{% else %}משלוח{% endif %}</p>
-          {% if slot %}<p>{{ slot.label }} · {{ slot.window }}</p>{% endif %}
+          <p data-fulfillment>{% if saved.get('fulfillment') == 'pickup' %}איסוף עצמי{% elif saved.get('fulfillment') == 'delivery' %}משלוח{% endif %}</p>
           <p class="meta">המשלוח והאיסוף ללא עלות</p>
         </div>
         <p class="form-message" id="order-message" role="alert"></p>

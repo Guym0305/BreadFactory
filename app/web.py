@@ -66,6 +66,7 @@ from app.services.delivery_doc_backup import (
 )
 from app.services.errors import CheckoutError
 from app.services.orders import get_order, list_customer_orders
+from app.services.reports import build_report
 from app.services.places import address_form_fields, registration_address
 from app.services.payments import apply_webhook
 from app.services.slots import (
@@ -75,6 +76,7 @@ from app.services.slots import (
     bakery_now,
     cycle_for,
     list_slots,
+    missed_deadline_notice,
     ordering_closed,
     reserved_product_quantities,
     reserved_quantities,
@@ -116,6 +118,7 @@ def _saved_form(form) -> dict[str, str]:
         "delivery_city",
         "street_address",
         "pickup_point",
+        "alt_phone",
     ):
         value = form.get(key)
         if value is not None:
@@ -304,14 +307,10 @@ def _slot_for_day(db: Session, day: date, lang: str):
 
 
 def _delivery_choices(db: Session, lang: str) -> tuple[list[dict], bool]:
+    """Only the open Friday. The following Friday is not offered."""
     closed = ordering_closed()
-    weeks = ("coming",) if closed else ("coming", "next")
-    keys = ("next_friday",) if closed else ("coming", "next")
-    choices = []
-    for week, key in zip(weeks, keys, strict=True):
-        slots = list_slots(db, lang=lang, week=week)
-        if slots:
-            choices.append({"key": key, "slot": slots[0]})
+    slots = list_slots(db, lang=lang, week="coming")
+    choices = [{"key": "coming", "slot": slots[0]}] if slots else []
     return choices, closed
 
 
@@ -390,6 +389,7 @@ def _render_cart(
         "cart_count": sum(line["quantity"] for line in lines),
         "choices": choices,
         "deadline_closed": deadline_closed,
+        "missed_deadline": missed_deadline_notice(),
         "selected_delivery": selected,
         "reordered": request.query_params.get("reordered") == "1" and error is None,
         "reordered_skipped": request.query_params.get("skipped") == "1" and error is None,
@@ -435,6 +435,12 @@ def _render_home(
     limit = allowed.get(target) if target in allowed else visible_slot
     product_room, cart_holds_bake = _product_rooms(db, products, cart_quantities, limit, target)
     product_sold_out = _ordered_out(db, products, limit, target)
+    taken_now = reserved_product_quantities(db, target) if target is not None else {}
+    product_remaining = {
+        product.id: max(product.delivery_limit - taken_now.get(product.id, 0), 0)
+        for product in products
+        if product.delivery_limit is not None
+    }
     context = {
         "slots": slots,
         "products": products,
@@ -448,11 +454,13 @@ def _render_home(
         "cart_held": cart_held,
         "product_room": product_room,
         "product_sold_out": product_sold_out,
+        "product_remaining": product_remaining,
         "bake_full": visible_slot is not None and visible_slot.remaining <= 0,
         "cart_holds_bake": cart_holds_bake,
         "added": request.query_params.get("added") == "1" and error is None,
         "added_product": _product_id(request.query_params.get("added_product")) if str(request.query_params.get("added_product") or "").isdigit() else None,
         "deadline_closed": deadline_closed,
+        "missed_deadline": missed_deadline_notice(),
     }
     return render(request, "index.html", context, status_code=status_code)
 
@@ -912,6 +920,7 @@ def _blank_product() -> Product:
         is_active=True,
         counts_toward_capacity=True,
         is_frozen=False,
+        is_chilled=False,
         is_removed=False,
         fermentation_hours=0,
     )
@@ -926,12 +935,12 @@ def _posted_product(form) -> dict:
         "ingredients_en": str(form.get("ingredients_en") or ""),
         "ingredients_he": str(form.get("ingredients_he") or ""),
         "price": str(form.get("price") or ""),
-        "fermentation_hours": str(form.get("fermentation_hours") or ""),
         "image_url": str(form.get("image_url") or ""),
         "is_active": str(form.get("is_active") or "") == "1",
         "delivery_limit": str(form.get("delivery_limit") or ""),
         "counts_toward_capacity": str(form.get("counts_toward_capacity") or "") == "1",
         "is_frozen": str(form.get("is_frozen") or "") == "1",
+        "is_chilled": str(form.get("is_chilled") or "") == "1",
     }
 
 
@@ -961,6 +970,7 @@ def _render_products(request: Request, user, db: Session, *, error=None, capacit
             "capacity": saved,
             "capacity_input": saved if capacity_input is None else capacity_input,
             "reserved": reserved,
+            "product_taken": reserved_product_quantities(db, delivery),
         },
         status_code=400 if error else 200,
     )
@@ -1219,6 +1229,64 @@ async def admin_user_delete(request: Request, user_id: int, db: Session = Depend
     return RedirectResponse(
         redirect_path(f"/admin/change-password?deleted=1&user={quote(username)}"),
         status_code=303,
+    )
+
+
+def _report_href(lang: str, tab: str, report: dict, **extra: str) -> str:
+    params = {"lang": lang, "tab": tab, "range": report["preset"]}
+    if report["preset"] == "custom" and report["start"] and report["end"]:
+        params["start"] = report["start"].isoformat()
+        params["end"] = report["end"].isoformat()
+    for key, value in extra.items():
+        if value:
+            params[key] = value
+    return "/admin/reports?" + urlencode(params)
+
+
+@router.get("/admin/reports")
+def admin_reports(
+    request: Request,
+    db: Session = Depends(get_db),
+    tab: str = "revenue",
+    range_preset: str = Query(default="month", alias="range"),
+    start: str | None = None,
+    end: str | None = None,
+    sort: str = "qty",
+    product: str | None = None,
+    who: str = "all",
+):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    lang = get_lang()
+    product_id = int(product) if product and product.isdigit() else None
+    report = build_report(
+        db,
+        tab=tab,
+        preset=range_preset,
+        start=_parse_date(start),
+        end=_parse_date(end),
+        sort=sort,
+        product_id=product_id,
+        who=who,
+        lang=lang,
+    )
+    return render(
+        request,
+        "admin_reports.html",
+        {
+            "current_user": user,
+            "report": report,
+            "href_revenue": _report_href(lang, "revenue", report),
+            "href_products": _report_href(lang, "products", report, sort=report["sort"], product=str(product_id or "")),
+            "href_customers": _report_href(lang, "customers", report, who=report["who"]),
+            "href_sort_qty": _report_href(lang, "products", report, sort="qty", product=str(product_id or "")),
+            "href_sort_revenue": _report_href(lang, "products", report, sort="revenue", product=str(product_id or "")),
+            "href_who_all": _report_href(lang, "customers", report, who="all"),
+            "href_who_regular": _report_href(lang, "customers", report, who="regular"),
+            "href_who_lapsed": _report_href(lang, "customers", report, who="lapsed"),
+        },
     )
 
 

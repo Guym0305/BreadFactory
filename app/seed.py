@@ -229,6 +229,7 @@ SEED_PRODUCTS = [
         "ingredients_he": "קמח, גזר, קרם גבינה, פקאן, ביצים, סוכר",
         "fermentation_hours": 0,
         "counts_toward_capacity": False,
+        "is_chilled": True,
     },
     {
         "slug": "khachapuri",
@@ -296,6 +297,7 @@ def seed_products(db: Session) -> None:
                 is_active=True,
                 counts_toward_capacity=record.get("counts_toward_capacity", True),
                 is_frozen=record.get("is_frozen", False),
+                is_chilled=record.get("is_chilled", False),
             )
             db.add(current)
         else:

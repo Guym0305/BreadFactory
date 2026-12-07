@@ -82,7 +82,7 @@ def main() -> None:
         expect("account-chip" not in opened.text, "anonymous visit should not show an account")
         expect("When can you order?" in opened.text, "home is missing the Wednesday deadline")
         expect("hero-loaf.jpg" in opened.text, "catalog hero photo missing")
-        expect("/static/images/logo-mark.svg" in opened.text, "bakery logo missing from the catalog")
+        expect("/static/images/logo-mark.png" in opened.text, "bakery logo missing from the catalog")
         expect('dir="ltr"' in opened.text, "english page should read left to right")
         locked_orders = client.get("/orders?lang=en", follow_redirects=False)
         expect(locked_orders.status_code == 303, "order history should require login")
@@ -253,14 +253,17 @@ def main() -> None:
         cart_page = client.get("/cart?lang=en")
         expect(product_name in cart_page.text, "first loaf missing after a second add")
         expect(second_name in cart_page.text, "second loaf missing from the cart")
-        from app.services.slots import ordering_closed
+        from app.services.slots import missed_deadline_notice
 
-        if ordering_closed():
-            expect("Next Friday" in cart_page.text, "closed week should offer next Friday")
+        expect("someone needs to be home" in cart_page.text, "home note missing from the cart")
+        expect("8:00–12:00" in cart_page.text, "delivery hours missing from the cart")
+        expect("Following Friday" not in cart_page.text, "following Friday should not be offered")
+        if missed_deadline_notice():
+            expect("Next Friday" in cart_page.text, "closed week should name next Friday")
             expect("The deadline for this Friday has passed." in cart_page.text, "missed-deadline warning missing")
         else:
-            expect("This Friday" in cart_page.text, "coming delivery choice missing")
-            expect("Following Friday" in cart_page.text, "next delivery choice missing")
+            expect("Next Friday" not in cart_page.text, "next-Friday notice should stay down")
+            expect("The deadline for this Friday has passed." not in cart_page.text, "missed-deadline warning stayed up")
         hebrew_bake = client.get(f"/?date={day}&lang=he")
         expect("לחם מחמצת כוסמין מלא 100%" in hebrew_bake.text, "hebrew product title is missing")
         expect("חלה מחמצת" in hebrew_bake.text, "hebrew challah title is missing")
@@ -728,9 +731,10 @@ def main() -> None:
             first_product.close()
         product_edit = client.get(f"/admin/products/{product_id}?lang=en")
         expect(product_edit.status_code == 200, "product edit missing")
-        expect("Restriction of this product for one delivery" in product_edit.text, "product limit field missing")
+        expect("shared by all customers" in product_edit.text, "shared product limit field missing")
         expect("Include in the general capacity" in product_edit.text, "capacity flag missing")
         expect("Frozen product" in product_edit.text, "frozen flag missing")
+        expect("Chilled product" in product_edit.text, "chilled flag missing")
         saved_product = client.post(
             f"/admin/products/{product_id}",
             data={
@@ -757,6 +761,7 @@ def main() -> None:
             expect(saved_row.delivery_limit == 6, "delivery limit was not saved")
             expect(saved_row.counts_toward_capacity is True, "capacity flag was cleared")
             expect(saved_row.is_frozen is False, "frozen flag was set without being checked")
+            expect(saved_row.is_chilled is False, "chilled flag was set without being checked")
         finally:
             saved_check.close()
 

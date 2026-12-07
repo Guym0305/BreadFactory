@@ -32,9 +32,10 @@
           <tr>
             <th>Name</th>
             <th>Price</th>
-            <th>Limit</th>
+            <th>Delivery total</th>
             <th>General capacity</th>
             <th>Frozen</th>
+            <th>Chilled</th>
             <th>Active</th>
             <th></th>
           </tr>
@@ -44,9 +45,10 @@
             <tr>
               <td>{{ product_label(product, lang) }}</td>
               <td>₪{{ '%.2f'|format(product.price) }}</td>
-              <td>{% if product.delivery_limit is not none %}{{ product.delivery_limit }}{% else %}—{% endif %}</td>
+              <td>{% if product.delivery_limit is not none %}{{ product_taken.get(product.id, 0) }} of {{ product.delivery_limit }}{% else %}—{% endif %}</td>
               <td>{% if product.counts_toward_capacity %}Yes{% else %}No{% endif %}</td>
               <td>{% if product.is_frozen %}Yes{% else %}No{% endif %}</td>
+              <td>{% if product.is_chilled %}Yes{% else %}No{% endif %}</td>
               <td>{% if product.is_active %}Yes{% else %}No{% endif %}</td>
               <td class="product-actions">
                 <a href="/admin/products/{{ product.id }}?lang=en">Edit</a>
@@ -57,7 +59,7 @@
               </td>
             </tr>
           {% else %}
-            <tr><td colspan="7">No products yet.</td></tr>
+            <tr><td colspan="8">No products yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>

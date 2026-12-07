@@ -25,6 +25,26 @@ from app.main import app
 
 
 def main() -> None:
+    with TestClient(app) as visitor:
+        products = visitor.get("/api/v1/products").json()
+        product_id = products[0]["id"]
+        day = visitor.get("/api/v1/slots?lang=en").json()[0]["date"]
+        added = visitor.post(
+            "/cart/add",
+            data={
+                "lang": "en",
+                "delivery_date": day,
+                "product_id": str(product_id),
+                "quantity": "1",
+                "next": "/",
+            },
+            follow_redirects=False,
+        )
+        if added.status_code != 303:
+            raise SystemExit("anonymous add did not redirect")
+        home = visitor.get("/").text
+        if 'class="cart-count">1<' not in home:
+            raise SystemExit("anonymous cart should hold one loaf")
     with TestClient(app) as client:
         client.post("/guest", data={"lang": "en", "next": "/"}, follow_redirects=False)
         products = client.get("/api/v1/products").json()

@@ -42,6 +42,7 @@ class Product(Base):
     delivery_limit = Column(Integer, nullable=True)
     counts_toward_capacity = Column(Boolean, nullable=False, default=True)
     is_frozen = Column(Boolean, nullable=False, default=False)
+    is_chilled = Column(Boolean, nullable=False, default=False)
     is_removed = Column(Boolean, nullable=False, default=False)
 
 
@@ -109,6 +110,7 @@ class Order(Base):
     payment_method = Column(String(32), nullable=True)
     payment_other = Column(String(120), nullable=True)
     payment_url = Column(String(512), nullable=True)
+    alt_phone = Column(String(20), nullable=True)
     created_at = Column(DateTime, default=utcnow)
 
     customer = relationship("Customer", back_populates="orders")

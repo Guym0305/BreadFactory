@@ -1,0 +1,222 @@
+{% extends "he/base.html" %}
+{% block title %}דוחות · ניהול · לחם בהר{% endblock %}
+{% block body_class %}is-admin{% endblock %}
+
+{% block content %}
+  <section class="shell confirm admin-desk">
+    <p class="kicker">ניהול</p>
+    <h1>דוחות</h1>
+    <nav class="report-tabs" aria-label="דוחות">
+      <a href="{{ href_revenue }}" {% if report.tab == 'revenue' %}aria-current="page"{% endif %}>הכנסות</a>
+      <a href="{{ href_products }}" {% if report.tab == 'products' %}aria-current="page"{% endif %}>מכירות לפי מוצר</a>
+      <a href="{{ href_customers }}" {% if report.tab == 'customers' %}aria-current="page"{% endif %}>לקוחות</a>
+    </nav>
+
+    {% if report.tab != 'customers' %}
+      <form class="admin-filter report-range" method="get" action="/admin/reports">
+        <input type="hidden" name="lang" value="he">
+        <input type="hidden" name="tab" value="{{ report.tab }}">
+        {% if report.tab == 'products' %}
+          <input type="hidden" name="sort" value="{{ report.sort }}">
+          {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
+        {% endif %}
+        <label>
+          <span>טווח</span>
+          <select name="range" data-report-range>
+            <option value="week" {% if report.preset == 'week' %}selected{% endif %}>השבוע</option>
+            <option value="last" {% if report.preset == 'last' %}selected{% endif %}>שבוע שעבר</option>
+            <option value="month" {% if report.preset == 'month' %}selected{% endif %}>החודש</option>
+            <option value="prev" {% if report.preset == 'prev' %}selected{% endif %}>חודש קודם</option>
+            <option value="custom" {% if report.preset == 'custom' %}selected{% endif %}>טווח מותאם</option>
+          </select>
+        </label>
+        <div class="report-custom" data-report-custom {% if report.preset != 'custom' %}hidden{% endif %}>
+          <label>
+            <span>מתאריך</span>
+            <input type="date" name="start" value="{{ report.start.isoformat() if report.start else '' }}">
+          </label>
+          <label>
+            <span>עד תאריך</span>
+            <input type="date" name="end" value="{{ report.end.isoformat() if report.end else '' }}">
+          </label>
+        </div>
+        <button class="pay-button print-list" type="submit">הצגה</button>
+      </form>
+      <p class="admin-muted">נכללות הזמנות שלא בוטלו, שמועד המשלוח שלהן כבר הגיע. ההכנסות לפי הסכום שנשמר בהזמנה.</p>
+
+      {% if report.needs_dates %}
+        <p>בחרו תאריך התחלה ותאריך סיום.</p>
+      {% elif report.revenue.orders == 0 %}
+        <p>אין הזמנות בטווח התאריכים שנבחר.</p>
+      {% elif report.tab == 'revenue' %}
+        <div class="report-metrics">
+          <article>
+            <p>סך הכנסות</p>
+            <strong>{{ report.revenue.total|money }}</strong>
+          </article>
+          <article>
+            <p>מספר הזמנות</p>
+            <strong>{{ report.revenue.orders }}</strong>
+          </article>
+          <article>
+            <p>ממוצע להזמנה</p>
+            <strong>{{ report.revenue.average|money }}</strong>
+          </article>
+        </div>
+        {% if report.revenue.bars %}
+          <ul class="report-bars" aria-label="הכנסות לפי יום שישי">
+            {% for row in report.revenue.bars %}
+              <li>
+                <span>{{ row.day|delivery_label(lang) }}</span>
+                <span class="report-bar-track"><span style="width: {{ row.pct }}%"></span></span>
+                <span>{{ row.revenue|money }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>תאריך המשלוח</th>
+                <th>הכנסות</th>
+                <th>מספר הזמנות</th>
+                <th>מספר מוצרים</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in report.revenue.fridays %}
+                <tr>
+                  <td>{{ row.day|delivery_label(lang) }}</td>
+                  <td>{{ row.revenue|money }}</td>
+                  <td>{{ row.orders }}</td>
+                  <td>{{ row.products }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>מוצר</th>
+                <th><a href="{{ href_sort_qty }}" {% if report.sort == 'qty' %}aria-current="page"{% endif %}>כמות</a></th>
+                <th><a href="{{ href_sort_revenue }}" {% if report.sort == 'revenue' %}aria-current="page"{% endif %}>הכנסות</a></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in report.products %}
+                <tr {% if report.product_id == row.product_id %}class="is-selected"{% endif %}>
+                  <td>{{ row.name }}</td>
+                  <td>{{ row.quantity }}</td>
+                  <td>{{ row.revenue|money }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <form class="admin-filter" method="get" action="/admin/reports">
+          <input type="hidden" name="lang" value="he">
+          <input type="hidden" name="tab" value="products">
+          <input type="hidden" name="range" value="{{ report.preset }}">
+          <input type="hidden" name="sort" value="{{ report.sort }}">
+          {% if report.preset == 'custom' and report.start and report.end %}
+            <input type="hidden" name="start" value="{{ report.start.isoformat() }}">
+            <input type="hidden" name="end" value="{{ report.end.isoformat() }}">
+          {% endif %}
+          <label>
+            <span>מוצר לפי יום שישי</span>
+            <select name="product" onchange="this.form.submit()">
+              <option value="">כל המוצרים</option>
+              {% for row in report.products %}
+                <option value="{{ row.product_id }}" {% if report.product_id == row.product_id %}selected{% endif %}>{{ row.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </form>
+        {% if report.product_id %}
+          <h2>{% if report.selected_product %}{{ report.selected_product.name }}{% else %}המוצר{% endif %} לפי יום שישי</h2>
+          {% if report.product_fridays %}
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>תאריך המשלוח</th>
+                    <th>כמות</th>
+                    <th>הכנסות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in report.product_fridays %}
+                    <tr>
+                      <td>{{ row.day|delivery_label(lang) }}</td>
+                      <td>{{ row.quantity }}</td>
+                      <td>{{ row.revenue|money }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p>אין הזמנות בטווח התאריכים שנבחר.</p>
+          {% endif %}
+        {% endif %}
+      {% endif %}
+    {% else %}
+      <p class="admin-muted">הסיווג לפי כל ההזמנות שלא בוטלו ושמועד המשלוח שלהן כבר הגיע. הזמנות אורח נספרות לפי מספר טלפון.</p>
+      <nav class="report-tabs" aria-label="סינון לקוחות">
+        <a href="{{ href_who_all }}" {% if report.who == 'all' %}aria-current="page"{% endif %}>כל הלקוחות</a>
+        <a href="{{ href_who_regular }}" {% if report.who == 'regular' %}aria-current="page"{% endif %}>לקוחות קבועים</a>
+        <a href="{{ href_who_lapsed }}" {% if report.who == 'lapsed' %}aria-current="page"{% endif %}>קבועים ללא הזמנה בחודשיים</a>
+      </nav>
+      {% if report.customers %}
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>שם</th>
+                <th>הזמנות</th>
+                <th>משלוח אחרון</th>
+                <th>סטטוס</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in report.customers %}
+                <tr>
+                  <td>{{ row.name }}{% if row.guest and row.phone %} · {{ row.phone }}{% endif %}</td>
+                  <td>{{ row.orders }}</td>
+                  <td>{{ row.last|delivery_label(lang) }}</td>
+                  <td>
+                    {% if row.lapsed %}
+                      <span class="report-flag">🔴 קבוע · מעל חודשיים ללא הזמנה</span>
+                    {% elif row.regular %}
+                      לקוח קבוע
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>אין לקוחות תואמים.</p>
+      {% endif %}
+    {% endif %}
+
+    <p><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
+  </section>
+  <script>
+    (function () {
+      var select = document.querySelector("[data-report-range]");
+      var custom = document.querySelector("[data-report-custom]");
+      if (!select || !custom) return;
+      select.addEventListener("change", function () {
+        custom.hidden = select.value !== "custom";
+      });
+    })();
+  </script>
+{% endblock %}
