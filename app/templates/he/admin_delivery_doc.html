@@ -23,28 +23,26 @@
     {% elif refreshed %}
       <p class="banner banner-welcome" role="status">מסמך Google עודכן ממסד הנתונים.</p>
     {% endif %}
-    {% if not backup_enabled %}
-      <p>גיבוי Google Docs לא זמין בשרת הזה. לצורך הפעלה פנו למנהל האתר.</p>
-    {% elif doc_edit_url %}
-      <p class="admin-doc-actions">
-        <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">פתיחת מסמך Google</a>
-        <a class="pay-button print-list" href="/admin/delivery-doc/print?lang=he&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">הדפסה</a>
-      </p>
-      <p class="admin-muted">אם תתבקשו התחברות בעת פתיחת המסמך, השתמשו בחשבון Google של בעל המסמך.</p>
-      <form method="post" action="/admin/delivery-doc/refresh">
+    <div class="doc-actions">
+      <div class="doc-action">
+        <a class="pay-button" {% if doc_edit_url %}href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer"{% endif %}>פתיחת מסמך Google</a>
+        <p class="admin-muted">פותח את מסמך המשלוחים של התאריך שנבחר. אם מתבקשים להתחבר, משתמשים בחשבון Google של בעל המסמך.</p>
+      </div>
+      <div class="doc-action">
+        <a class="pay-button" href="/admin/delivery-doc/print?lang=he&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">הדפסה</a>
+      </div>
+      <form class="doc-action" method="post" action="/admin/delivery-doc/refresh">
         <input type="hidden" name="lang" value="he">
         <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
         <button class="pay-button" type="submit">רענון ממסד הנתונים</button>
+        <p class="admin-muted">מעדכן את המסמך לפי ההזמנות שבאתר עכשיו. שינוי בהזמנות לא נכנס למסמך עד שלוחצים כאן.</p>
       </form>
-    {% else %}
-      <p>עדיין אין מסמך Google לתאריך משלוח זה.</p>
-      <form method="post" action="/admin/delivery-doc/refresh">
-        <input type="hidden" name="lang" value="he">
-        <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
-        <button class="pay-button" type="submit">יצירה / רענון מסמך Google</button>
-      </form>
-    {% endif %}
-    <p><a class="pay-button" href="/admin/delivery-list?lang=he&amp;date={{ selected_date.isoformat() }}">רשימת משלוחים באתר</a></p>
-    <p><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
+      <div class="doc-action">
+        <a class="pay-button" href="/admin/delivery-list?lang=he&amp;date={{ selected_date.isoformat() }}">רשימת משלוחים באתר</a>
+      </div>
+      <div class="doc-action">
+        <a class="pay-button" href="/admin?lang=he">חזרה לניהול</a>
+      </div>
+    </div>
   </section>
 {% endblock %}

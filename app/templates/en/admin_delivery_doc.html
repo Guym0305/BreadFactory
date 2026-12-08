@@ -23,28 +23,26 @@
     {% elif refreshed %}
       <p class="banner banner-welcome" role="status">Google Doc updated from the database.</p>
     {% endif %}
-    {% if not backup_enabled %}
-      <p>Google Docs backup is not available on this server. Contact the site administrator if you need it.</p>
-    {% elif doc_edit_url %}
-      <p class="admin-doc-actions">
-        <a class="pay-button" href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer">Open Google Doc</a>
-        <a class="pay-button print-list" href="/admin/delivery-doc/print?lang=en&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">Print</a>
-      </p>
-      <p class="admin-muted">Sign in to Google as the doc owner if prompted when opening the document.</p>
-      <form method="post" action="/admin/delivery-doc/refresh">
+    <div class="doc-actions">
+      <div class="doc-action">
+        <a class="pay-button" {% if doc_edit_url %}href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer"{% endif %}>Open Google Doc</a>
+        <p class="admin-muted">Opens the delivery document for the selected date. If Google asks you to sign in, use the account that owns the document.</p>
+      </div>
+      <div class="doc-action">
+        <a class="pay-button" href="/admin/delivery-doc/print?lang=en&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">Print</a>
+      </div>
+      <form class="doc-action" method="post" action="/admin/delivery-doc/refresh">
         <input type="hidden" name="lang" value="en">
         <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
         <button class="pay-button" type="submit">Refresh from database</button>
+        <p class="admin-muted">Updates the document from the orders on the site now. A change to an order is not in the document until you press this.</p>
       </form>
-    {% else %}
-      <p>No Google Doc exists yet for this delivery date.</p>
-      <form method="post" action="/admin/delivery-doc/refresh">
-        <input type="hidden" name="lang" value="en">
-        <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
-        <button class="pay-button" type="submit">Create / refresh Google Doc</button>
-      </form>
-    {% endif %}
-    <p><a class="pay-button" href="/admin/delivery-list?lang=en&amp;date={{ selected_date.isoformat() }}">Web delivery list</a></p>
-    <p><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
+      <div class="doc-action">
+        <a class="pay-button" href="/admin/delivery-list?lang=en&amp;date={{ selected_date.isoformat() }}">Web delivery list</a>
+      </div>
+      <div class="doc-action">
+        <a class="pay-button" href="/admin?lang=en">Back to admin</a>
+      </div>
+    </div>
   </section>
 {% endblock %}
