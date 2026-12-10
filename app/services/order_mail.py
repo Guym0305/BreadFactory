@@ -1,0 +1,121 @@
+"""Email the bakery when a customer places an order.
+
+Skipped when ORDER_NOTIFY_EMAIL or SMTP is unset. A send failure is logged
+and does not undo the order.
+"""
+
+from __future__ import annotations
+
+import logging
+import smtplib
+from concurrent.futures import ThreadPoolExecutor
+from email.message import EmailMessage
+
+from sqlalchemy.orm import joinedload
+
+from app.config import Settings, get_settings
+from app.database import SessionLocal
+from app.i18n import set_lang
+from app.models.bakery import Order, OrderItem
+from app.services.variants import line_title
+from app.templating import delivery_label, money, payment_label
+
+logger = logging.getLogger(__name__)
+
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="order-mail")
+
+
+def schedule_order_email(order_id: int) -> None:
+    """Queue a notice for one saved order (no-op until mail is configured)."""
+    settings = get_settings()
+    if not settings.order_mail_enabled:
+        if settings.order_notify_email.strip() and not settings.smtp_host.strip():
+            logger.warning("Order email skipped: ORDER_NOTIFY_EMAIL is set but SMTP is not configured")
+        return
+    _executor.submit(_send_safe, order_id)
+
+
+def _send_safe(order_id: int) -> None:
+    try:
+        send_order_email(order_id)
+    except Exception:
+        logger.exception("Order email failed for order id %s", order_id)
+
+
+def send_order_email(order_id: int) -> None:
+    settings = get_settings()
+    if not settings.order_mail_enabled:
+        return
+    db = SessionLocal()
+    try:
+        order = (
+            db.query(Order)
+            .options(joinedload(Order.customer), joinedload(Order.items).joinedload(OrderItem.product))
+            .filter(Order.id == order_id)
+            .one_or_none()
+        )
+        if order is None:
+            logger.warning("Order email skipped: order id %s was not found", order_id)
+            return
+        message = compose_order_email(order, settings)
+        order_number = order.order_number
+    finally:
+        db.close()
+    _deliver(message, settings)
+    logger.info("Order email sent for %s", order_number)
+
+
+def compose_order_email(order: Order, settings: Settings) -> EmailMessage:
+    set_lang("he")
+    customer = order.customer
+    lines = ["הזמנה חדשה נכנסה לאתר.", ""]
+    lines.append(f"מספר: {order.order_number}")
+    lines.append(f"משלוח: {delivery_label(order.delivery_date, 'he')}")
+    if customer is not None:
+        lines.append(f"לקוח: {customer.full_name}")
+        lines.append(f"טלפון: {customer.phone}")
+        if (order.alt_phone or "").strip():
+            lines.append(f"טלפון נוסף: {order.alt_phone.strip()}")
+        lines.append(f"דוא״ל: {customer.email}")
+        lines.append(f"כתובת: {customer.address}")
+    paid = payment_label(order.payment_method, order.payment_other)
+    if paid:
+        lines.append(f"תשלום: {paid}")
+    if (order.notes or "").strip():
+        lines.append(f"הערות: {order.notes.strip()}")
+    lines.append("")
+    lines.append("מה הוזמן")
+    for item in order.items:
+        title = line_title(item.product, item.variant, "he")
+        line_total = money(item.quantity * item.unit_price)
+        lines.append(f"{title} × {item.quantity} — {line_total}")
+    lines.append("")
+    lines.append(f"סה״כ: {money(order.total_amount)}")
+    base = settings.public_base_url.rstrip("/")
+    lines.append("")
+    lines.append(f"לצפייה: {base}/admin/orders/{order.id}?lang=he")
+
+    sender = settings.smtp_from.strip() or settings.smtp_username.strip()
+    message = EmailMessage()
+    message["Subject"] = f"הזמנה חדשה {order.order_number}"
+    message["From"] = f"לחם בהר <{sender}>"
+    message["To"] = settings.order_notify_email.strip()
+    if customer is not None and (customer.email or "").strip():
+        message["Reply-To"] = customer.email.strip()
+    message.set_content("\n".join(lines), charset="utf-8")
+    return message
+
+
+def _deliver(message: EmailMessage, settings: Settings) -> None:
+    host = settings.smtp_host.strip()
+    port = settings.smtp_port
+    username = settings.smtp_username.strip()
+    password = settings.smtp_password.replace(" ", "").strip()
+    with smtplib.SMTP(host, port, timeout=20) as smtp:
+        smtp.ehlo()
+        if port != 25:
+            smtp.starttls()
+            smtp.ehlo()
+        if username:
+            smtp.login(username, password)
+        smtp.send_message(message)

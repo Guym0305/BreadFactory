@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     google_oauth_refresh_token: str = ""
     # Optional folder ID (bare ID or Drive URL). With OAuth, use your own Drive folder (no SA sharing).
     google_drive_folder_id: str = ""
+    # Email the bakery when a customer places an order. Leave blank to skip.
+    order_notify_email: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
 
     model_config = SettingsConfigDict(
         env_file=(".env", ".env.local"),
@@ -75,6 +82,14 @@ class Settings(BaseSettings):
             self.google_oauth_client_id.strip()
             and self.google_oauth_client_secret.strip()
             and self.google_oauth_refresh_token.strip()
+        )
+
+    @property
+    def order_mail_enabled(self) -> bool:
+        return bool(
+            self.order_notify_email.strip()
+            and self.smtp_host.strip()
+            and (self.smtp_from.strip() or self.smtp_username.strip())
         )
 
     @property
