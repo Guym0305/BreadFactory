@@ -1400,6 +1400,26 @@ button.text-button {
   }
 }
 
+.admin-desk h2 {
+  margin: 1.35rem 0 0.75rem;
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.order-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.order-actions .pay-button,
+.order-actions .guest-button {
+  width: auto;
+  min-width: 12rem;
+}
+
 .admin-meta {
   display: grid;
   gap: 0.65rem;

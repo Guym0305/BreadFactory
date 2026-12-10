@@ -35,11 +35,11 @@
         <tbody>
           {% for order in orders %}
             <tr>
-              <td>{{ order.order_number }}</td>
+              <td><a href="/admin/orders/{{ order.id }}?lang=en">{{ order.order_number }}</a></td>
               <td>{{ order.delivery_date.date().isoformat() }}</td>
               <td>{{ order.customer.full_name if order.customer else "—" }}</td>
               <td>₪{{ '%.2f'|format(order.total_amount) }}</td>
-              <td><a href="/admin/orders/{{ order.id }}?lang=en">Edit</a></td>
+              <td><a href="/admin/orders/{{ order.id }}?lang=en">Details</a></td>
             </tr>
           {% else %}
             <tr><td colspan="5">No orders yet.</td></tr>

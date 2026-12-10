@@ -840,21 +840,20 @@ def admin_order_edit_page(request: Request, order_id: int, db: Session = Depends
         order = get_admin_order(db, order_id)
     except CheckoutError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    return render(
-        request,
-        "admin_order_edit.html",
-        {
-            "current_user": user,
-            "order": order,
-            "products": list_products(db),
-            "statuses": list(OrderStatus),
-            "error": None,
-            "notice": request.query_params.get("saved") == "1",
-            "product_label": product_label,
-            "status_value": _status_value,
-            "saved": {},
-        },
-    )
+    editing = request.query_params.get("edit") == "1"
+    context = {
+        "current_user": user,
+        "order": order,
+        "error": None,
+        "notice": request.query_params.get("saved") == "1",
+        "product_label": product_label,
+        "status_value": _status_value,
+        "saved": {},
+    }
+    if editing:
+        context["products"] = list_products(db)
+        context["statuses"] = list(OrderStatus)
+    return render(request, "admin_order_edit.html" if editing else "admin_order.html", context)
 
 
 @router.post("/admin/orders/{order_id}")

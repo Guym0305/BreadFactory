@@ -863,7 +863,10 @@ def main() -> None:
         finally:
             db.close()
 
-        order_edit = client.get(f"/admin/orders/{order_id}?lang=en")
+        order_page = client.get(f"/admin/orders/{order_id}?lang=en")
+        expect(order_page.status_code == 200, "order page missing")
+        expect("Edit" in order_page.text and "Order lines" not in order_page.text, "order page should show the contents before editing")
+        order_edit = client.get(f"/admin/orders/{order_id}?edit=1&lang=en")
         expect(order_edit.status_code == 200, "order edit page missing")
         expect("Order lines" in order_edit.text, "order line editor missing")
         from urllib.parse import urlencode

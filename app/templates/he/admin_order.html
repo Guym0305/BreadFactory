@@ -1,0 +1,52 @@
+{% extends "he/base.html" %}
+{% block title %}{{ order.order_number }} · ניהול · לחם בהר{% endblock %}
+{% block body_class %}is-admin{% endblock %}
+
+{% block content %}
+  <section class="shell confirm admin-desk">
+    <p class="kicker">ניהול</p>
+    <h1>{{ order.order_number }}</h1>
+    {% if notice %}
+      <p class="banner banner-welcome" role="status">נשמר.</p>
+    {% endif %}
+    <dl class="admin-meta">
+      <div><dt>לקוח</dt><dd>{{ order.customer.full_name if order.customer else "—" }}</dd></div>
+      <div><dt>טלפון</dt><dd>{{ order.customer.phone if order.customer else "—" }}{% if order.alt_phone %} · נוסף: {{ order.alt_phone }}{% endif %}</dd></div>
+      <div><dt>כתובת</dt><dd>{{ order.customer.address if order.customer else "—" }}</dd></div>
+      <div><dt>משלוח</dt><dd>{{ order.delivery_date|delivery_label(lang) }}</dd></div>
+      {% set payment = payment_label(order.payment_method, order.payment_other) %}
+      {% if payment %}<div><dt>תשלום</dt><dd>{{ payment }}</dd></div>{% endif %}
+      {% if order.notes %}<div><dt>הערות</dt><dd>{{ order.notes }}</dd></div>{% endif %}
+      <div><dt>סה״כ</dt><dd>{{ order.total_amount|money }}</dd></div>
+    </dl>
+    <h2>מה הוזמן</h2>
+    {% if order.items %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>מוצר</th>
+              <th>כמות</th>
+              <th>מחיר</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in order.items %}
+              <tr>
+                <td>{{ line_title(item.product, item.variant, lang) }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ (item.quantity * item.unit_price)|money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>אין פריטים בהזמנה.</p>
+    {% endif %}
+    <div class="order-actions">
+      <a class="pay-button" href="/admin/orders/{{ order.id }}?edit=1&amp;lang=he">עריכה</a>
+      <a class="guest-button" href="/admin/orders?lang=he">חזרה להזמנות</a>
+    </div>
+  </section>
+{% endblock %}
