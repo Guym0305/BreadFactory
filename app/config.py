@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    # When Google OAuth is set, try Gmail API before SMTP (needs gmail.send on the refresh token).
+    order_mail_prefer_gmail_api: bool = True
 
     model_config = SettingsConfigDict(
         env_file=(".env", ".env.local"),
@@ -88,9 +90,12 @@ class Settings(BaseSettings):
 
     @property
     def order_mail_enabled(self) -> bool:
+        if not self.order_notify_email.strip():
+            return False
+        if self.google_oauth_configured and self.order_mail_prefer_gmail_api:
+            return True
         return bool(
-            self.order_notify_email.strip()
-            and self.smtp_host.strip()
+            self.smtp_host.strip()
             and (self.smtp_from.strip() or self.smtp_username.strip())
             and self.smtp_password.strip()
         )

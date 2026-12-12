@@ -6,6 +6,7 @@ and does not undo the order.
 
 from __future__ import annotations
 
+import base64
 import logging
 import smtplib
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +17,7 @@ from sqlalchemy.orm import joinedload
 
 from app.config import Settings, get_settings
 from app.database import SessionLocal
+from app.services.google_drive import google_credentials
 from app.i18n import set_lang
 from app.models.bakery import Order, OrderItem
 from app.services.variants import line_title
@@ -30,12 +32,16 @@ def order_mail_status() -> str:
     """Human-readable reason mail is on/off (no secrets). For startup logs."""
     settings = get_settings()
     if settings.order_mail_enabled:
-        return f"on → {settings.order_notify_email.strip()} via {settings.smtp_host.strip()}"
+        if settings.google_oauth_configured and settings.order_mail_prefer_gmail_api:
+            via = "Gmail API (OAuth)"
+        else:
+            via = settings.smtp_host.strip() or "SMTP"
+        return f"on → {settings.order_notify_email.strip()} via {via}"
     missing: list[str] = []
     if not settings.order_notify_email.strip():
         missing.append("ORDER_NOTIFY_EMAIL")
-    if not settings.smtp_host.strip():
-        missing.append("SMTP_HOST")
+    if not settings.google_oauth_configured and not settings.smtp_host.strip():
+        missing.append("SMTP_HOST or Google OAuth")
     if not (settings.smtp_from.strip() or settings.smtp_username.strip()):
         missing.append("SMTP_FROM or SMTP_USERNAME")
     if not settings.smtp_password.strip():
@@ -127,6 +133,14 @@ def compose_order_email(order: Order, settings: Settings) -> EmailMessage:
 
 
 def _deliver(message: EmailMessage, settings: Settings) -> None:
+    if settings.google_oauth_configured and settings.order_mail_prefer_gmail_api:
+        try:
+            _deliver_gmail_api(message)
+            logger.info("Order email delivered via Gmail API")
+            return
+        except Exception as exc:
+            logger.warning("Gmail API send failed (%s), trying SMTP", exc.__class__.__name__, exc_info=True)
+
     host = settings.smtp_host.strip()
     port = settings.smtp_port
     username = settings.smtp_username.strip()
@@ -157,7 +171,22 @@ def _deliver(message: EmailMessage, settings: Settings) -> None:
                 exc.__class__.__name__,
             )
     if last_error is not None:
+        logger.error(
+            "Order SMTP login failed for %s (tried %s). Use a Google App Password for that "
+            "account, or re-run scripts/google_oauth_setup.py signed in as the sender and "
+            "update GOOGLE_OAUTH_REFRESH_TOKEN (enable Gmail API in the GCP project).",
+            username or "(no SMTP_USERNAME)",
+            ", ".join(f"{h}:{p}" for h, p in attempts),
+        )
         raise last_error
+
+
+def _deliver_gmail_api(message: EmailMessage) -> None:
+    from googleapiclient.discovery import build
+
+    service = build("gmail", "v1", credentials=google_credentials(), cache_discovery=False)
+    raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+    service.users().messages().send(userId="me", body={"raw": raw}).execute()
 
 
 def _smtp_send(
