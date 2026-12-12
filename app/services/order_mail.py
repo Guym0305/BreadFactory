@@ -184,7 +184,12 @@ def _deliver(message: EmailMessage, settings: Settings) -> None:
 def _deliver_gmail_api(message: EmailMessage) -> None:
     from googleapiclient.discovery import build
 
-    service = build("gmail", "v1", credentials=google_credentials(), cache_discovery=False)
+    service = build(
+        "gmail",
+        "v1",
+        credentials=google_credentials(gmail_send=True),
+        cache_discovery=False,
+    )
     raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
 
