@@ -92,6 +92,7 @@ class Settings(BaseSettings):
             self.order_notify_email.strip()
             and self.smtp_host.strip()
             and (self.smtp_from.strip() or self.smtp_username.strip())
+            and self.smtp_password.strip()
         )
 
     @property

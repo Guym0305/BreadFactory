@@ -10,6 +10,7 @@ import logging
 import smtplib
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from sqlalchemy.orm import joinedload
 
@@ -25,13 +26,32 @@ logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="order-mail")
 
 
+def order_mail_status() -> str:
+    """Human-readable reason mail is on/off (no secrets). For startup logs."""
+    settings = get_settings()
+    if settings.order_mail_enabled:
+        return f"on → {settings.order_notify_email.strip()} via {settings.smtp_host.strip()}"
+    missing: list[str] = []
+    if not settings.order_notify_email.strip():
+        missing.append("ORDER_NOTIFY_EMAIL")
+    if not settings.smtp_host.strip():
+        missing.append("SMTP_HOST")
+    if not (settings.smtp_from.strip() or settings.smtp_username.strip()):
+        missing.append("SMTP_FROM or SMTP_USERNAME")
+    if not settings.smtp_password.strip():
+        missing.append("SMTP_PASSWORD")
+    if missing:
+        return "off (missing: " + ", ".join(missing) + ")"
+    return "off"
+
+
 def schedule_order_email(order_id: int) -> None:
     """Queue a notice for one saved order (no-op until mail is configured)."""
     settings = get_settings()
     if not settings.order_mail_enabled:
-        if settings.order_notify_email.strip() and not settings.smtp_host.strip():
-            logger.warning("Order email skipped: ORDER_NOTIFY_EMAIL is set but SMTP is not configured")
+        logger.warning("Order email skipped for order id %s: %s", order_id, order_mail_status())
         return
+    logger.info("Order email queued for order id %s (%s)", order_id, order_mail_status())
     _executor.submit(_send_safe, order_id)
 
 
@@ -98,7 +118,7 @@ def compose_order_email(order: Order, settings: Settings) -> EmailMessage:
     sender = settings.smtp_from.strip() or settings.smtp_username.strip()
     message = EmailMessage()
     message["Subject"] = f"הזמנה חדשה {order.order_number}"
-    message["From"] = f"לחם בהר <{sender}>"
+    message["From"] = formataddr(("לחם בהר", sender))
     message["To"] = settings.order_notify_email.strip()
     if customer is not None and (customer.email or "").strip():
         message["Reply-To"] = customer.email.strip()
@@ -111,7 +131,52 @@ def _deliver(message: EmailMessage, settings: Settings) -> None:
     port = settings.smtp_port
     username = settings.smtp_username.strip()
     password = settings.smtp_password.replace(" ", "").strip()
-    with smtplib.SMTP(host, port, timeout=20) as smtp:
+    attempts: list[tuple[str, int]] = [(host, port)]
+    if host.lower() == "smtp.gmail.com" and port == 587:
+        attempts.append((host, 465))
+
+    last_error: Exception | None = None
+    for attempt_host, attempt_port in attempts:
+        try:
+            _smtp_send(
+                attempt_host,
+                attempt_port,
+                username=username,
+                password=password,
+                message=message,
+            )
+            if (attempt_host, attempt_port) != (host, port):
+                logger.info("Order email delivered via SMTP port %s", attempt_port)
+            return
+        except Exception as exc:
+            last_error = exc
+            logger.warning(
+                "SMTP send via %s:%s failed (%s)",
+                attempt_host,
+                attempt_port,
+                exc.__class__.__name__,
+            )
+    if last_error is not None:
+        raise last_error
+
+
+def _smtp_send(
+    host: str,
+    port: int,
+    *,
+    username: str,
+    password: str,
+    message: EmailMessage,
+    timeout: int = 30,
+) -> None:
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+        return
+
+    with smtplib.SMTP(host, port, timeout=timeout) as smtp:
         smtp.ehlo()
         if port != 25:
             smtp.starttls()

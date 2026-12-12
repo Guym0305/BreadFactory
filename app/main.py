@@ -11,13 +11,16 @@ from app.database import SessionLocal
 from app.migrate import run_migrations
 from app.seed import seed_products
 from app.services.auth import SESSION_COOKIE, session_user_id
+from app.services.order_mail import order_mail_status
 from app.web import router as pages
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 def _startup() -> None:
     run_migrations()
+    logger.info("Order notify email: %s", order_mail_status())
     db = SessionLocal()
     try:
         seed_products(db)
