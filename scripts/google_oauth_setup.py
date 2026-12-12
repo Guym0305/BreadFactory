@@ -43,6 +43,7 @@ def main() -> None:
     print(f"GOOGLE_OAUTH_CLIENT_SECRET={creds.client_secret}")
     print(f"GOOGLE_OAUTH_REFRESH_TOKEN={creds.refresh_token}")
     print("Optional: GOOGLE_DRIVE_FOLDER_ID=<folder in your Drive for delivery docs>")
+    print("Optional: GOOGLE_DRIVE_PICTURES_FOLDER_ID=<folder for product photos, or Pictures subfolder>")
 
 
 if __name__ == "__main__":

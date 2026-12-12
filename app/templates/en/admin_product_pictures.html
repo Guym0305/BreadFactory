@@ -1,0 +1,136 @@
+{% if pictures_enabled %}
+  <fieldset class="product-pictures">
+    <legend>Photo from Google Drive</legend>
+    <p class="admin-muted">Upload to the Pictures folder (same Google sign-in as delivery docs), then pick one for this product.</p>
+    {% if pictures_folder_url %}
+      <p><a class="header-note" href="{{ pictures_folder_url }}" target="_blank" rel="noopener noreferrer">Open Pictures folder in Drive</a></p>
+    {% endif %}
+    <div class="product-pictures-upload">
+      <label class="product-pictures-file">
+        <span>New image file</span>
+        <input type="file" id="product-picture-file" accept="image/*">
+      </label>
+      <button class="guest-button" type="button" id="product-picture-upload">Upload to Drive</button>
+      <p class="admin-muted product-pictures-status" id="product-pictures-status" role="status" hidden></p>
+    </div>
+    <div class="product-pictures-preview" id="product-pictures-preview" hidden>
+      <img id="product-pictures-preview-img" alt="" width="200" height="200">
+    </div>
+    <div class="product-pictures-grid" id="product-pictures-grid" aria-live="polite"></div>
+  </fieldset>
+  <script>
+    (function () {
+      const urlInput = document.querySelector('input[name="image_url"]');
+      const grid = document.getElementById("product-pictures-grid");
+      const status = document.getElementById("product-pictures-status");
+      const fileInput = document.getElementById("product-picture-file");
+      const uploadBtn = document.getElementById("product-picture-upload");
+      const previewWrap = document.getElementById("product-pictures-preview");
+      const previewImg = document.getElementById("product-pictures-preview-img");
+      if (!urlInput || !grid) return;
+
+      function showStatus(message, isError) {
+        if (!status) return;
+        status.hidden = !message;
+        status.textContent = message || "";
+        status.classList.toggle("banner-error", !!isError);
+      }
+
+      function syncPreview() {
+        const value = (urlInput.value || "").trim();
+        if (!value) {
+          previewWrap.hidden = true;
+          return;
+        }
+        previewImg.src = value;
+        previewWrap.hidden = false;
+      }
+
+      function markSelected() {
+        const current = (urlInput.value || "").trim();
+        grid.querySelectorAll(".product-pictures-item").forEach((btn) => {
+          const selected = btn.dataset.url === current;
+          btn.classList.toggle("is-selected", selected);
+          btn.setAttribute("aria-pressed", selected ? "true" : "false");
+        });
+      }
+
+      function renderFiles(files) {
+        grid.innerHTML = "";
+        files.forEach((file) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "product-pictures-item";
+          btn.dataset.url = file.url;
+          btn.setAttribute("aria-pressed", "false");
+          const img = document.createElement("img");
+          img.src = file.url;
+          img.alt = file.name;
+          img.loading = "lazy";
+          img.width = 120;
+          img.height = 120;
+          const cap = document.createElement("span");
+          cap.className = "product-pictures-name";
+          cap.textContent = file.name;
+          btn.append(img, cap);
+          btn.addEventListener("click", () => {
+            urlInput.value = file.url;
+            markSelected();
+            syncPreview();
+          });
+          grid.appendChild(btn);
+        });
+        markSelected();
+      }
+
+      async function loadGallery() {
+        showStatus("Loading photos…", false);
+        try {
+          const res = await fetch("/admin/product-pictures?lang=en", { credentials: "same-origin" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Error");
+          renderFiles(data.files || []);
+          showStatus("", false);
+        } catch (err) {
+          showStatus(err.message || "Could not load photos.", true);
+        }
+      }
+
+      uploadBtn?.addEventListener("click", async () => {
+        const file = fileInput?.files?.[0];
+        if (!file) {
+          showStatus("Choose an image file.", true);
+          return;
+        }
+        showStatus("Uploading…", false);
+        const body = new FormData();
+        body.append("file", file);
+        try {
+          const res = await fetch("/admin/product-pictures/upload?lang=en", {
+            method: "POST",
+            body,
+            credentials: "same-origin",
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Error");
+          urlInput.value = data.file.url;
+          syncPreview();
+          await loadGallery();
+          showStatus("Photo uploaded.", false);
+          if (fileInput) fileInput.value = "";
+        } catch (err) {
+          showStatus(err.message || "Upload failed.", true);
+        }
+      });
+
+      urlInput.addEventListener("input", () => {
+        markSelected();
+        syncPreview();
+      });
+      syncPreview();
+      loadGallery();
+    })();
+  </script>
+{% else %}
+  <p class="admin-muted">Google Drive product photos are not configured on this server (same settings as delivery Google Docs and a Drive folder).</p>
+{% endif %}

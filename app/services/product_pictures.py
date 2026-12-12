@@ -1,0 +1,207 @@
+"""Product photos stored in a Google Drive folder (Pictures)."""
+
+from __future__ import annotations
+
+import io
+import re
+from dataclasses import dataclass
+
+from app.config import get_settings
+from app.services.google_drive import (
+    drive_client,
+    drive_folder_id,
+    drive_folder_url,
+    normalize_drive_folder_id,
+)
+
+PICTURES_FOLDER_NAME = "Pictures"
+_CATALOG_PREFIX = "/catalog-image/"
+_DRIVE_FILE_ID = re.compile(r"^[a-zA-Z0-9_-]{10,64}$")
+_IMAGE_MIME_PREFIX = "image/"
+_MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+
+
+class ProductPicturesError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class DrivePicture:
+    id: str
+    name: str
+    url: str
+
+
+def pictures_enabled() -> bool:
+    if not get_settings().google_docs_backup_enabled:
+        return False
+    explicit = normalize_drive_folder_id(get_settings().google_drive_pictures_folder_id)
+    if explicit:
+        return True
+    return bool(drive_folder_id())
+
+
+def catalog_image_url(file_id: str) -> str:
+    return f"{_CATALOG_PREFIX}{file_id}"
+
+
+def parse_catalog_image_file_id(image_url: str | None) -> str | None:
+    text = (image_url or "").strip()
+    if not text.startswith(_CATALOG_PREFIX):
+        return None
+    file_id = text.removeprefix(_CATALOG_PREFIX).split("?", 1)[0].strip()
+    if not _DRIVE_FILE_ID.fullmatch(file_id):
+        return None
+    return file_id
+
+
+def pictures_folder_url() -> str | None:
+    if not pictures_enabled():
+        return None
+    try:
+        drive = drive_client()
+        folder_id = _pictures_folder_id(drive)
+    except ProductPicturesError:
+        return None
+    return drive_folder_url(folder_id)
+
+
+def list_pictures() -> list[DrivePicture]:
+    drive = drive_client()
+    folder_id = _pictures_folder_id(drive)
+    files: list[DrivePicture] = []
+    page_token: str | None = None
+    query = (
+        f"'{folder_id}' in parents and mimeType contains '{_IMAGE_MIME_PREFIX}' "
+        "and trashed = false"
+    )
+    while True:
+        response = (
+            drive.files()
+            .list(
+                q=query,
+                spaces="drive",
+                fields="nextPageToken, files(id, name)",
+                orderBy="name",
+                pageSize=100,
+                pageToken=page_token,
+            )
+            .execute()
+        )
+        for row in response.get("files", []):
+            file_id = str(row["id"])
+            files.append(
+                DrivePicture(
+                    id=file_id,
+                    name=str(row.get("name") or file_id),
+                    url=catalog_image_url(file_id),
+                )
+            )
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            break
+    return files
+
+
+def upload_picture(filename: str, data: bytes, mime_type: str) -> DrivePicture:
+    if not mime_type.startswith(_IMAGE_MIME_PREFIX):
+        raise ProductPicturesError("Only image files can be uploaded.")
+    if len(data) > _MAX_UPLOAD_BYTES:
+        raise ProductPicturesError("Image is too large (max 12 MB).")
+    name = _safe_filename(filename)
+    if not name:
+        raise ProductPicturesError("Choose a file with a valid name.")
+
+    from googleapiclient.http import MediaIoBaseUpload
+
+    drive = drive_client()
+    folder_id = _pictures_folder_id(drive)
+    media = MediaIoBaseUpload(io.BytesIO(data), mimetype=mime_type, resumable=False)
+    created = (
+        drive.files()
+        .create(
+            body={"name": name, "parents": [folder_id]},
+            media_body=media,
+            fields="id, name",
+        )
+        .execute()
+    )
+    file_id = str(created["id"])
+    return DrivePicture(id=file_id, name=str(created.get("name") or name), url=catalog_image_url(file_id))
+
+
+def fetch_picture(file_id: str) -> tuple[bytes, str]:
+    if not _DRIVE_FILE_ID.fullmatch(file_id):
+        raise ProductPicturesError("Invalid image id.")
+    drive = drive_client()
+    _assert_in_pictures_folder(drive, file_id)
+    meta = drive.files().get(fileId=file_id, fields="mimeType").execute()
+    mime_type = str(meta.get("mimeType") or "application/octet-stream")
+    if not mime_type.startswith(_IMAGE_MIME_PREFIX):
+        raise ProductPicturesError("Not an image file.")
+
+    from googleapiclient.http import MediaIoBaseDownload
+
+    request = drive.files().get_media(fileId=file_id)
+    buffer = io.BytesIO()
+    downloader = MediaIoBaseDownload(buffer, request)
+    done = False
+    while not done:
+        _, done = downloader.next_chunk()
+    return buffer.getvalue(), mime_type
+
+
+def _pictures_folder_id(drive) -> str:
+    settings = get_settings()
+    explicit = normalize_drive_folder_id(settings.google_drive_pictures_folder_id)
+    if explicit:
+        return explicit
+    parent = drive_folder_id()
+    if not parent:
+        raise ProductPicturesError(
+            "Set GOOGLE_DRIVE_FOLDER_ID or GOOGLE_DRIVE_PICTURES_FOLDER_ID for product photos."
+        )
+    return _find_or_create_subfolder(drive, parent, PICTURES_FOLDER_NAME)
+
+
+def _find_or_create_subfolder(drive, parent_id: str, name: str) -> str:
+    safe_name = name.replace("'", "\\'")
+    query = (
+        f"'{parent_id}' in parents and name = '{safe_name}' "
+        "and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+    )
+    response = drive.files().list(q=query, fields="files(id)", pageSize=1).execute()
+    rows = response.get("files", [])
+    if rows:
+        return str(rows[0]["id"])
+    created = (
+        drive.files()
+        .create(
+            body={
+                "name": name,
+                "mimeType": "application/vnd.google-apps.folder",
+                "parents": [parent_id],
+            },
+            fields="id",
+        )
+        .execute()
+    )
+    return str(created["id"])
+
+
+def _assert_in_pictures_folder(drive, file_id: str) -> None:
+    folder_id = _pictures_folder_id(drive)
+    meta = drive.files().get(fileId=file_id, fields="parents, trashed").execute()
+    if meta.get("trashed"):
+        raise ProductPicturesError("Image not found.")
+    parents = meta.get("parents") or []
+    if folder_id not in parents:
+        raise ProductPicturesError("Image is not in the Pictures folder.")
+
+
+def _safe_filename(name: str) -> str:
+    base = (name or "").strip().rsplit("\\", 1)[-1].rsplit("/", 1)[-1]
+    if not base:
+        return ""
+    cleaned = re.sub(r"[^\w.\- ]+", "_", base, flags=re.UNICODE).strip()
+    return cleaned[:200] if cleaned else ""

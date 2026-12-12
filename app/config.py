@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     google_oauth_refresh_token: str = ""
     # Optional folder ID (bare ID or Drive URL). With OAuth, use your own Drive folder (no SA sharing).
     google_drive_folder_id: str = ""
+    # Product photos: folder ID/URL, or a "Pictures" subfolder under GOOGLE_DRIVE_FOLDER_ID.
+    google_drive_pictures_folder_id: str = ""
     # Email the bakery when a customer places an order. Leave blank to skip.
     order_notify_email: str = ""
     smtp_host: str = ""

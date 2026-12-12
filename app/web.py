@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -61,6 +61,14 @@ from app.services.delivery_doc_backup import (
     export_google_doc_pdf,
     google_doc_edit_url,
     sync_delivery_doc_blocking,
+)
+from app.services.product_pictures import (
+    ProductPicturesError,
+    fetch_picture,
+    list_pictures,
+    pictures_enabled,
+    pictures_folder_url,
+    upload_picture,
 )
 from app.services.errors import CheckoutError
 from app.services.orders import get_order, list_customer_orders
@@ -923,6 +931,14 @@ def _blank_product() -> Product:
     )
 
 
+def _product_edit_context() -> dict:
+    enabled = pictures_enabled()
+    return {
+        "pictures_enabled": enabled,
+        "pictures_folder_url": pictures_folder_url() if enabled else None,
+    }
+
+
 def _posted_product(form) -> dict:
     return {
         "name_en": str(form.get("name_en") or ""),
@@ -1018,6 +1034,7 @@ def admin_product_new_page(request: Request, db: Session = Depends(get_db)):
             "error": None,
             "notice": False,
             "saved": {},
+            **_product_edit_context(),
         },
     )
 
@@ -1045,6 +1062,7 @@ async def admin_product_create(request: Request, db: Session = Depends(get_db)):
                 "error": str(exc),
                 "notice": False,
                 "saved": saved,
+                **_product_edit_context(),
             },
             status_code=400,
         )
@@ -1074,7 +1092,74 @@ def admin_product_edit_page(request: Request, product_id: int, db: Session = Dep
             "error": None,
             "notice": request.query_params.get("saved") == "1",
             "saved": {},
+            **_product_edit_context(),
         },
+    )
+
+
+@router.get("/admin/product-pictures")
+def admin_product_pictures_list(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    _user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    if not pictures_enabled():
+        return JSONResponse({"error": t("admin_pictures_off")}, status_code=503)
+    try:
+        files = [
+            {"id": row.id, "name": row.name, "url": row.url}
+            for row in list_pictures()
+        ]
+    except ProductPicturesError as exc:
+        return JSONResponse({"error": str(exc) or t("admin_pictures_list_failed")}, status_code=502)
+    except Exception:
+        return JSONResponse({"error": t("admin_pictures_list_failed")}, status_code=502)
+    folder = pictures_folder_url()
+    return JSONResponse({"files": files, "folder_url": folder})
+
+
+@router.post("/admin/product-pictures/upload")
+async def admin_product_pictures_upload(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    _user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    if not pictures_enabled():
+        return JSONResponse({"error": t("admin_pictures_off")}, status_code=503)
+    form = await request.form()
+    try:
+        assert_same_origin(request)
+        upload = form.get("file")
+        if upload is None or not hasattr(upload, "read"):
+            raise ProductPicturesError("Choose an image file.")
+        data = await upload.read()
+        mime = str(getattr(upload, "content_type", "") or "application/octet-stream")
+        name = str(getattr(upload, "filename", "") or "photo.jpg")
+        picture = upload_picture(name, data, mime)
+    except ProductPicturesError as exc:
+        return JSONResponse({"error": str(exc) or t("admin_pictures_upload_failed")}, status_code=400)
+    except Exception:
+        return JSONResponse({"error": t("admin_pictures_upload_failed")}, status_code=502)
+    return JSONResponse(
+        {
+            "file": {"id": picture.id, "name": picture.name, "url": picture.url},
+            "folder_url": pictures_folder_url(),
+        }
+    )
+
+
+@router.get("/catalog-image/{file_id}")
+def catalog_drive_image(file_id: str):
+    try:
+        data, mime_type = fetch_picture(file_id)
+    except ProductPicturesError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Could not load image") from exc
+    return Response(
+        content=data,
+        media_type=mime_type,
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 
@@ -1121,6 +1206,7 @@ async def admin_product_save(request: Request, product_id: int, db: Session = De
                 "error": str(exc),
                 "notice": False,
                 "saved": saved,
+                **_product_edit_context(),
             },
             status_code=400,
         )

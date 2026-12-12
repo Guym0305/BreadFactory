@@ -6,7 +6,6 @@ One Google Document per delivery date. Updates run after checkout (log-only on f
 from __future__ import annotations
 
 import logging
-import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from threading import Lock
@@ -16,6 +15,11 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import SessionLocal
+from app.services.google_drive import (
+    drive_folder_id,
+    google_credentials as _google_credentials,
+    normalize_drive_folder_id,
+)
 from app.i18n import set_lang
 from app.models.bakery import DeliveryGoogleDoc
 from app.services.admin import delivery_orders, delivery_sheet, packing_totals
@@ -27,10 +31,6 @@ logger = logging.getLogger(__name__)
 
 DOC_LANG = "he"
 TABLE_COLUMNS = 10
-_SCOPES = (
-    "https://www.googleapis.com/auth/documents",
-    "https://www.googleapis.com/auth/drive",
-)
 _HEADER = ("שם", "כתובת", "טלפון", "מוצרים", "כמות", "אמצעי תשלום", "הערות", "מס׳ הזמנה", "אימייל", 'סה״כ ₪')
 _MERGE_COLS = (0, 1, 2, 5, 6, 7, 8, 9)
 
@@ -215,25 +215,10 @@ def backup_service_account_email() -> str | None:
     return getattr(creds, "service_account_email", None)
 
 
-def normalize_drive_folder_id(raw: str) -> str:
-    """Accept a bare folder ID or a full drive.google.com/.../folders/ID URL."""
-    text = (raw or "").strip().rstrip(".,;")
-    if not text:
-        return ""
-    match = re.search(r"/folders/([a-zA-Z0-9_-]+)", text)
-    if match:
-        return match.group(1)
-    return text.split("?")[0].strip()
-
-
-def _drive_folder_id() -> str:
-    return normalize_drive_folder_id(get_settings().google_drive_folder_id)
-
-
 def _create_new_document(drive, docs, title: str) -> str:
     """Create a Google Doc. Personal Gmail uses OAuth; service accounts need Workspace shared drives."""
     settings = get_settings()
-    folder_id = _drive_folder_id()
+    folder_id = drive_folder_id()
 
     if settings.google_oauth_configured:
         if folder_id:
@@ -259,45 +244,6 @@ def _create_new_document(drive, docs, title: str) -> str:
         "then set GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and "
         "GOOGLE_OAUTH_REFRESH_TOKEN on Cloud Run."
     )
-
-
-def _user_oauth_credentials():
-    settings = get_settings()
-    if not settings.google_oauth_configured:
-        return None
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials
-
-    creds = Credentials(
-        token=None,
-        refresh_token=settings.google_oauth_refresh_token.strip(),
-        token_uri="https://oauth2.googleapis.com/token",
-        client_id=settings.google_oauth_client_id.strip(),
-        client_secret=settings.google_oauth_client_secret.strip(),
-        scopes=list(_SCOPES),
-    )
-    if not creds.valid:
-        creds.refresh(Request())
-    return creds
-
-
-def _google_credentials():
-    from google.auth import default as google_auth_default
-    from google.auth.transport.requests import Request
-    from google.oauth2 import service_account
-
-    user = _user_oauth_credentials()
-    if user is not None:
-        return user
-
-    settings = get_settings()
-    path = settings.google_service_account_file.strip()
-    if path:
-        return service_account.Credentials.from_service_account_file(path, scopes=_SCOPES)
-    creds, _project = google_auth_default(scopes=list(_SCOPES))
-    if not creds.valid:
-        creds.refresh(Request())
-    return creds
 
 
 def _get_or_create_doc_id(db: Session, delivery_day: date, *, docs, drive) -> str:

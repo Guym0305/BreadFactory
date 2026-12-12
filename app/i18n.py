@@ -80,6 +80,9 @@ MESSAGES = {
         "admin_role_saved": "Admin access updated.",
         "admin_doc_backup_off": "Google Docs backup is not configured on this server.",
         "admin_doc_sync_failed": "Could not update the Google Doc. Check server logs.",
+        "admin_pictures_off": "Google Drive is not configured for product photos on this server.",
+        "admin_pictures_upload_failed": "Could not upload the image to Google Drive.",
+        "admin_pictures_list_failed": "Could not load images from Google Drive.",
     },
     "he": {
         "enter_name": "הזינו שם.",
@@ -153,6 +156,9 @@ MESSAGES = {
         "admin_role_saved": "הרשאת המנהל עודכנה.",
         "admin_doc_backup_off": "גיבוי Google Docs לא מוגדר בשרת הזה.",
         "admin_doc_sync_failed": "לא הצלחנו לעדכן את מסמך Google. בדקו את לוג השרת.",
+        "admin_pictures_off": "תמונות מוצר ב־Google Drive לא מוגדרות בשרת הזה.",
+        "admin_pictures_upload_failed": "לא הצלחנו להעלות את התמונה ל־Google Drive.",
+        "admin_pictures_list_failed": "לא הצלחנו לטעון תמונות מ־Google Drive.",
     },
 }
 
