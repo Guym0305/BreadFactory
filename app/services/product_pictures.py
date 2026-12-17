@@ -19,6 +19,8 @@ _CATALOG_PREFIX = "/catalog-image/"
 _DRIVE_FILE_ID = re.compile(r"^[a-zA-Z0-9_-]{10,64}$")
 _IMAGE_MIME_PREFIX = "image/"
 _MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+_DRIVE_LIST_KW = {"supportsAllDrives": True, "includeItemsFromAllDrives": True}
+_DRIVE_CREATE_KW = {"supportsAllDrives": True}
 
 
 class ProductPicturesError(RuntimeError):
@@ -76,17 +78,16 @@ def list_pictures() -> list[DrivePicture]:
         "and trashed = false"
     )
     while True:
-        response = (
-            drive.files()
-            .list(
+        response = _drive_execute(
+            drive.files().list(
                 q=query,
                 spaces="drive",
                 fields="nextPageToken, files(id, name)",
                 orderBy="name",
                 pageSize=100,
                 pageToken=page_token,
+                **_DRIVE_LIST_KW,
             )
-            .execute()
         )
         for row in response.get("files", []):
             file_id = str(row["id"])
@@ -117,14 +118,13 @@ def upload_picture(filename: str, data: bytes, mime_type: str) -> DrivePicture:
     drive = drive_client()
     folder_id = _pictures_folder_id(drive)
     media = MediaIoBaseUpload(io.BytesIO(data), mimetype=mime_type, resumable=False)
-    created = (
-        drive.files()
-        .create(
+    created = _drive_execute(
+        drive.files().create(
             body={"name": name, "parents": [folder_id]},
             media_body=media,
             fields="id, name",
+            **_DRIVE_CREATE_KW,
         )
-        .execute()
     )
     file_id = str(created["id"])
     return DrivePicture(id=file_id, name=str(created.get("name") or name), url=catalog_image_url(file_id))
@@ -170,21 +170,22 @@ def _find_or_create_subfolder(drive, parent_id: str, name: str) -> str:
         f"'{parent_id}' in parents and name = '{safe_name}' "
         "and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
     )
-    response = drive.files().list(q=query, fields="files(id)", pageSize=1).execute()
+    response = _drive_execute(
+        drive.files().list(q=query, fields="files(id)", pageSize=1, **_DRIVE_LIST_KW)
+    )
     rows = response.get("files", [])
     if rows:
         return str(rows[0]["id"])
-    created = (
-        drive.files()
-        .create(
+    created = _drive_execute(
+        drive.files().create(
             body={
                 "name": name,
                 "mimeType": "application/vnd.google-apps.folder",
                 "parents": [parent_id],
             },
             fields="id",
+            **_DRIVE_CREATE_KW,
         )
-        .execute()
     )
     return str(created["id"])
 
@@ -197,6 +198,39 @@ def _assert_in_pictures_folder(drive, file_id: str) -> None:
     parents = meta.get("parents") or []
     if folder_id not in parents:
         raise ProductPicturesError("Image is not in the Pictures folder.")
+
+
+def _drive_execute(request):
+    from googleapiclient.errors import HttpError
+
+    try:
+        return request.execute()
+    except HttpError as exc:
+        raise _drive_error(exc) from exc
+
+
+def _drive_error(exc) -> ProductPicturesError:
+    import json
+
+    from googleapiclient.errors import HttpError
+
+    if not isinstance(exc, HttpError):
+        return ProductPicturesError("Google Drive request failed.")
+    reasons: set[str] = set()
+    try:
+        body = json.loads(exc.content.decode())
+        for item in body.get("error", {}).get("errors", []):
+            reasons.add(str(item.get("reason", "")))
+    except (AttributeError, json.JSONDecodeError, TypeError, ValueError):
+        pass
+    text = str(exc)
+    if "insufficientParentPermissions" in reasons or "insufficientParentPermissions" in text:
+        return ProductPicturesError(
+            "אין הרשאת עריכה לתיקיית Drive של המוצרים. שתפו את התיקייה "
+            "(או תיקיית Pictures) עם חשבון Google של השרת כעורך, או הגדירו "
+            "GOOGLE_DRIVE_PICTURES_FOLDER_ID לתיקייה שהחשבון הזה בעלים שלה."
+        )
+    return ProductPicturesError("Google Drive request failed.")
 
 
 def _safe_filename(name: str) -> str:

@@ -23,11 +23,16 @@ CATALOG_ORDER = [
 
 
 def sort_catalog(products):
+    """Shop and admin lists follow the saved order. Names are only a fallback."""
     rank = {name: index for index, name in enumerate(CATALOG_ORDER)}
-    return sorted(
-        products,
-        key=lambda product: (rank.get(product.name_en or product.name, len(rank)), product.id or 0),
-    )
+
+    def key(product):
+        order = getattr(product, "sort_order", None)
+        if order is None:
+            order = rank.get(product.name_en or product.name, len(rank) + 1000)
+        return (order, product.id or 0)
+
+    return sorted(products, key=key)
 
 
 # Stable catalog keys used to upsert Cloud SQL / local products on each boot.
@@ -298,6 +303,9 @@ def seed_products(db: Session) -> None:
                 counts_toward_capacity=record.get("counts_toward_capacity", True),
                 is_frozen=record.get("is_frozen", False),
                 is_chilled=record.get("is_chilled", False),
+                sort_order=CATALOG_ORDER.index(record["name_en"])
+                if record["name_en"] in CATALOG_ORDER
+                else len(CATALOG_ORDER),
             )
             db.add(current)
         else:

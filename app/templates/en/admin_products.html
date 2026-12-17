@@ -12,6 +12,8 @@
       <p class="banner banner-welcome" role="status">Weekly capacity updated.</p>
     {% elif notice == "saved" %}
       <p class="banner banner-welcome" role="status">Saved.</p>
+    {% elif notice == "order" %}
+      <p class="banner banner-welcome" role="status">Shop order saved.</p>
     {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
@@ -26,10 +28,13 @@
       <button class="pay-button print-list" type="submit">Save capacity</button>
     </form>
     <p class="sheet-switch"><a href="/admin/products/new?lang=en">New product</a></p>
+    <p class="admin-muted">Drag a row by the grip, or use the arrows, to set the order on the shop page. The new order is saved as soon as you drop the row.</p>
+    <p id="product-order-status" class="admin-muted" role="status" hidden></p>
     <div class="admin-table-wrap">
       <table class="admin-table">
         <thead>
           <tr>
+            <th>Order</th>
             <th>Name</th>
             <th>Price</th>
             <th>Delivery total</th>
@@ -40,9 +45,23 @@
             <th></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody
+          id="product-order"
+          data-lang="en"
+          data-action="/admin/products/order"
+          data-saving="Saving order…"
+          data-saved="Shop order saved."
+          data-failed="Could not save the order. Refresh the page and try again."
+        >
           {% for product in products %}
-            <tr>
+            <tr data-product-id="{{ product.id }}">
+              <td class="order-cell">
+                <div class="order-moves">
+                  <button type="button" class="order-grip" aria-label="Drag {{ product_label(product, lang) }}">⋮⋮</button>
+                  <button type="button" data-dir="-1" aria-label="Move {{ product_label(product, lang) }} up">↑</button>
+                  <button type="button" data-dir="1" aria-label="Move {{ product_label(product, lang) }} down">↓</button>
+                </div>
+              </td>
               <td>{{ product_label(product, lang) }}</td>
               <td>₪{{ '%.2f'|format(product.price) }}</td>
               <td>{% if product.delivery_limit is not none %}{{ product_taken.get(product.id, 0) }} of {{ product.delivery_limit }}{% else %}—{% endif %}</td>
@@ -59,11 +78,12 @@
               </td>
             </tr>
           {% else %}
-            <tr><td colspan="8">No products yet.</td></tr>
+            <tr><td colspan="9">No products yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     <p><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
   </section>
+  <script src="/static/js/product-order.js?v=1"></script>
 {% endblock %}

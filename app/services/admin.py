@@ -1,11 +1,12 @@
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.i18n import get_lang, t
 from app.models.bakery import Customer, Order, OrderItem, OrderStatus, Product, User
-from app.seed import CATALOG_ORDER, sort_catalog
+from app.seed import sort_catalog
 from app.services.auth import hash_password
 from app.services.errors import CheckoutError
 from app.services.places import DELIVERY_CITIES, address_form_fields
@@ -231,8 +232,21 @@ def update_product(db: Session, product_id: int, **fields: Any) -> Product:
     return product
 
 
+def reorder_products(db: Session, product_ids: list[int]) -> None:
+    """Save the shop order. Every visible product must appear exactly once."""
+    products = db.query(Product).filter(Product.is_removed.is_(False)).all()
+    by_id = {product.id: product for product in products}
+    if len(product_ids) != len(by_id) or set(product_ids) != set(by_id):
+        raise CheckoutError(t("admin_bad_product_order"))
+    for index, product_id in enumerate(product_ids):
+        by_id[product_id].sort_order = index
+    db.commit()
+
+
 def create_product(db: Session, **fields: Any) -> Product:
     product = Product(**_cleaned_product_fields(**fields), is_removed=False)
+    current = db.query(func.max(Product.sort_order)).scalar()
+    product.sort_order = 0 if current is None else int(current) + 1
     db.add(product)
     db.commit()
     db.refresh(product)
@@ -431,9 +445,6 @@ def delivery_sheet(orders: list[Order], lang: str | None = None) -> list[dict[st
     return groups
 
 
-_CATALOG_RANK = {name: index for index, name in enumerate(CATALOG_ORDER)}
-
-
 def packing_totals(orders: list[Order], lang: str | None = None) -> list[dict[str, Any]]:
     """Pieces to pack for one Friday. Frozen products come first."""
     chosen = lang or get_lang()
@@ -448,15 +459,12 @@ def packing_totals(orders: list[Order], lang: str | None = None) -> list[dict[st
             key = (product.id if product is not None else 0, variant)
             row = totals.get(key)
             if row is None:
-                name_en = ""
-                if product is not None:
-                    name_en = product.name_en or product.name or ""
                 row = {
                     "name": line_title(product, item.variant, chosen),
                     "quantity": 0,
                     "frozen": bool(product is not None and product.is_frozen),
                     "chilled": bool(product is not None and product.is_chilled and not product.is_frozen),
-                    "rank": _CATALOG_RANK.get(name_en, len(_CATALOG_RANK)),
+                    "rank": product.sort_order if product is not None else 10_000,
                     "variant": variant,
                 }
                 totals[key] = row

@@ -144,8 +144,22 @@ ul {
 }
 
 html[lang="he"] {
-  --font-serif: "Frank Ruhl Libre", "Times New Roman", serif;
-  --font-sans: Heebo, Arial, sans-serif;
+  --font-serif: "IBM Plex Sans Hebrew", Arial, sans-serif;
+  --font-sans: "IBM Plex Sans Hebrew", Arial, sans-serif;
+}
+
+html[lang="he"] .hero-line,
+html[lang="he"] .banner-welcome,
+html[lang="he"] .choose h2,
+html[lang="he"] .choose .schedule-title,
+html[lang="he"] .bake h2,
+html[lang="he"] .details h2,
+html[lang="he"] .confirm h1,
+html[lang="he"] .checkout h1,
+html[lang="he"] .mock-pay h1,
+html[lang="he"] .loaf h3 {
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 html[lang="he"] .header-note,
@@ -1243,6 +1257,42 @@ html[lang="he"] .fulfillment legend {
 
 .admin-check input {
   width: auto;
+}
+
+.order-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.order-moves {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.order-moves button {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--color-clay);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.order-grip {
+  cursor: grab;
+  letter-spacing: -0.12em;
+}
+
+.order-grip:active {
+  cursor: grabbing;
+}
+
+.admin-table tr.is-dragging {
+  opacity: 0.45;
 }
 
 .product-actions {

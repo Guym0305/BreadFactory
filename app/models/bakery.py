@@ -44,6 +44,7 @@ class Product(Base):
     is_frozen = Column(Boolean, nullable=False, default=False)
     is_chilled = Column(Boolean, nullable=False, default=False)
     is_removed = Column(Boolean, nullable=False, default=False)
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
 
 
 class BakerySetting(Base):

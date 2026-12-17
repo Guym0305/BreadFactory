@@ -12,6 +12,8 @@
       <p class="banner banner-welcome" role="status">המכסה עודכנה.</p>
     {% elif notice == "saved" %}
       <p class="banner banner-welcome" role="status">נשמר.</p>
+    {% elif notice == "order" %}
+      <p class="banner banner-welcome" role="status">סדר החנות נשמר.</p>
     {% endif %}
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
@@ -26,10 +28,13 @@
       <button class="pay-button print-list" type="submit">שמירת המכסה</button>
     </form>
     <p class="sheet-switch"><a href="/admin/products/new?lang=he">מוצר חדש</a></p>
+    <p class="admin-muted">גררו שורה מהידית, או השתמשו בחצים, כדי לקבוע את סדר המוצרים בעמוד הראשי. הסדר נשמר ברגע שמשחררים את השורה.</p>
+    <p id="product-order-status" class="admin-muted" role="status" hidden></p>
     <div class="admin-table-wrap">
       <table class="admin-table">
         <thead>
           <tr>
+            <th>סדר</th>
             <th>שם</th>
             <th>מחיר</th>
             <th>כמות למשלוח</th>
@@ -40,9 +45,23 @@
             <th></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody
+          id="product-order"
+          data-lang="he"
+          data-action="/admin/products/order"
+          data-saving="שומרים את הסדר…"
+          data-saved="סדר החנות נשמר."
+          data-failed="לא הצלחנו לשמור את הסדר. רעננו את העמוד ונסו שוב."
+        >
           {% for product in products %}
-            <tr>
+            <tr data-product-id="{{ product.id }}">
+              <td class="order-cell">
+                <div class="order-moves">
+                  <button type="button" class="order-grip" aria-label="גרירת {{ product_label(product, lang) }}">⋮⋮</button>
+                  <button type="button" data-dir="-1" aria-label="העלאת {{ product_label(product, lang) }}">↑</button>
+                  <button type="button" data-dir="1" aria-label="הורדת {{ product_label(product, lang) }}">↓</button>
+                </div>
+              </td>
               <td>{{ product_label(product, lang) }}</td>
               <td>₪{{ '%.2f'|format(product.price) }}</td>
               <td>{% if product.delivery_limit is not none %}{{ product_taken.get(product.id, 0) }} מתוך {{ product.delivery_limit }}{% else %}—{% endif %}</td>
@@ -59,11 +78,12 @@
               </td>
             </tr>
           {% else %}
-            <tr><td colspan="8">אין מוצרים עדיין.</td></tr>
+            <tr><td colspan="9">אין מוצרים עדיין.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     <p><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
   </section>
+  <script src="/static/js/product-order.js?v=1"></script>
 {% endblock %}

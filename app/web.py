@@ -22,6 +22,7 @@ from app.services.admin import (
     get_admin_product,
     list_orders,
     remove_product,
+    reorder_products,
     list_products,
     list_users,
     product_label,
@@ -964,6 +965,8 @@ def _products_notice(request: Request) -> str:
         return "capacity"
     if request.query_params.get("saved") == "1":
         return "saved"
+    if request.query_params.get("order") == "1":
+        return "order"
     return ""
 
 
@@ -1014,6 +1017,32 @@ async def admin_capacity_save(request: Request, db: Session = Depends(get_db)):
         return _render_products(request, user, db, error=str(exc), capacity_input=raw)
     return RedirectResponse(
         redirect_path("/admin/update-content?capacity=1"),
+        status_code=303,
+    )
+
+
+@router.post("/admin/products/order")
+async def admin_products_order(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    form = await request.form()
+    _use_lang(request, str(form.get("lang") or ""))
+    wants_json = "application/json" in request.headers.get("accept", "")
+    try:
+        assert_same_origin(request)
+        product_ids = [int(str(value)) for value in form.getlist("product_id")]
+        reorder_products(db, product_ids)
+    except (CheckoutError, ValueError) as exc:
+        message = exc.message if isinstance(exc, CheckoutError) else t("admin_bad_product_order")
+        if wants_json:
+            return JSONResponse({"error": message}, status_code=400)
+        return _render_products(request, user, db, error=message)
+    if wants_json:
+        return JSONResponse({"ok": True})
+    return RedirectResponse(
+        redirect_path("/admin/update-content?order=1"),
         status_code=303,
     )
 
