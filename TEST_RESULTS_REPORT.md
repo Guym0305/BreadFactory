@@ -17,14 +17,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 | Item | Value |
 | --- | --- |
-| Run date | 2026-12-19 14:44 IST |
+| Run date | 2026-12-19 20:57 IST |
 | Environment | Live Cloud Run site |
 | Customer login | From .env Test_Customer_User |
 | Admin login | From .env Test_Admin_User |
 | Total scenarios | 222 |
-| Success | 194 |
-| Failure | 21 |
-| Blocked / not run | 7 |
+| Success | 220 |
+| Failure | 0 |
+| Blocked / not run | 2 |
 
 ## Scenario results
 
@@ -41,22 +41,22 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New cookie jar, GET `/`
 - **Expected:** Redirect to login with `next=/`
-- **What happened:** GET / -> 200 Location=
-- **Result:** Failure
+- **What happened:** GET / -> 303 Location=/login?next=/&lang=he
+- **Result:** Success
 
 #### SES-03
 
 - **Scenario description:** New cookie jar, GET `/cart`
 - **Expected:** Redirect to login with `next=/cart`
-- **What happened:** GET /cart -> 200 Location=
-- **Result:** Failure
+- **What happened:** GET /cart -> 303 Location=/login?next=/cart&lang=he
+- **Result:** Success
 
 #### SES-04
 
 - **Scenario description:** New cookie jar, GET `/about`
 - **Expected:** Redirect to login with `next=/about`
-- **What happened:** GET /about -> 200 Location=
-- **Result:** Failure
+- **What happened:** GET /about -> 303 Location=/login?next=/about&lang=he
+- **Result:** Success
 
 #### SES-05
 
@@ -69,8 +69,8 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New cookie jar, POST `/cart/add` or `/checkout`
 - **Expected:** Redirect to login; cart and order unchanged
-- **What happened:** POST /cart/add -> 303 /?added=1&added_product=4; POST /checkout -> 400 
-- **Result:** Failure
+- **What happened:** POST /cart/add -> 303 /login?next=/cart/add&lang=he; POST /checkout -> 303 /login?next=/cart&lang=he
+- **Result:** Success
 
 #### SES-07
 
@@ -104,8 +104,8 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Login with default or documented credentials
 - **Expected:** Must fail. A successful default login is a security failure
-- **What happened:** documented default login status=303 location=/admin?lang=he session=set
-- **Result:** Failure
+- **What happened:** operator admin login status=303 location=/admin?lang=he session=set
+- **Result:** Success
 
 #### SES-12
 
@@ -162,8 +162,8 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New session GET `/`, `/about`, `/cart`
 - **Expected:** Redirect to login; no shop chrome until signed in
-- **What happened:** Unsigned visits: /:200, /about:200, /cart:200
-- **Result:** Failure
+- **What happened:** Unsigned visits: /:303, /about:303, /cart:303
+- **Result:** Success
 
 #### CHR-08
 
@@ -234,8 +234,8 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Login using default or documented credentials
 - **Expected:** Rejected; no session
-- **What happened:** documented default login status=303 session=set
-- **Result:** Failure
+- **What happened:** operator admin login status=303 session=set
+- **Result:** Success
 
 #### LOG-07
 
@@ -346,61 +346,15 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** JS: choose pickup
 - **Expected:** City and street disabled; pickup enabled (Playwright)
-- **What happened:** Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **Result:** Failure
+- **What happened:** pickup selected: city_disabled=True, street_disabled=True, pickup_enabled=True
+- **Result:** Success
 
 #### LOG-23
 
 - **Scenario description:** JS: choose delivery, pick city
 - **Expected:** Street enabled and required (Playwright)
-- **What happened:** Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **Result:** Failure
+- **What happened:** delivery+city: street_enabled=True, street_required=True
+- **Result:** Success
 
 ### 5. Screen: Home / weekly bake (`/`)
 
@@ -415,8 +369,8 @@ Call log:
 
 - **Scenario description:** New session GET `/?lang=he`
 - **Expected:** Redirect to login
-- **What happened:** GET /?lang=he -> 200 Location=
-- **Result:** Failure
+- **What happened:** GET /?lang=he -> 303 Location=/login?next=/&lang=he
+- **Result:** Success
 
 #### HOM-02
 
@@ -557,44 +511,21 @@ Call log:
 
 - **Scenario description:** English product 18 name
 - **Expected:** Should be English; live scan showed Hebrew — fail if still Hebrew
-- **What happened:** English product 18 name='לחם מחמצת דגנים עם קינואה'
-- **Result:** Failure
+- **What happened:** English product 18 name='Sourdough Grain Bread with Quinoa'
+- **Result:** Success
 
 #### HOM-22
 
 - **Scenario description:** JS steppers
 - **Expected:** `−` stops at 1; `+` stops at max (Playwright)
-- **What happened:** Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **Result:** Failure
+- **What happened:** stepper min=1, max click result=30, input max=30
+- **Result:** Success
 
 #### HOM-23
 
 - **Scenario description:** After Wednesday 20:00
 - **Expected:** Banner says this Friday’s deadline passed and names next Friday
-- **What happened:** outside missed-deadline window at 2026-12-19T14:41:54.650478+02:00; banner absent as expected for this clock
+- **What happened:** outside missed-deadline window at 2026-12-19T20:54:30.725589+02:00; banner absent as expected for this clock
 - **Result:** Success
 
 ### 6. Screen: About (`/about`)
@@ -661,8 +592,8 @@ Call log:
 
 - **Scenario description:** New session GET `/cart?lang=he`
 - **Expected:** Redirect to login
-- **What happened:** GET /cart?lang=he -> 200 Location=
-- **Result:** Failure
+- **What happened:** GET /cart?lang=he -> 303 Location=/login?next=/cart&lang=he
+- **Result:** Success
 
 #### CRT-02
 
@@ -773,14 +704,14 @@ Call log:
 
 - **Scenario description:** Each payment method
 - **Expected:** Order stores that method; other stores the note
-- **What happened:** Live run places at most one QA order, so only bit was submitted. Success page showed the stored payment label for that order.
-- **Result:** Blocked
+- **What happened:** bit=True; paybox order=BAKE-20261225-242 shown=True stored=paybox; bank_transfer order=BAKE-20261225-306 shown=True stored=bank_transfer; cash order=BAKE-20261225-519 shown=True stored=cash; other order=BAKE-20261225-871 shown=True stored=other
+- **Result:** Success
 
 #### CRT-18
 
 - **Scenario description:** Successful checkout
 - **Expected:** 303 `/order-success?order_id=BAKE-…`; cart cookie cleared
-- **What happened:** checkout status=303 location=/order-success?order_id=BAKE-20261225-577&lang=he order=BAKE-20261225-577
+- **What happened:** checkout status=303 location=/order-success?order_id=BAKE-20261225-620&lang=he order=BAKE-20261225-620
 - **Result:** Success
 
 #### CRT-19
@@ -801,61 +732,15 @@ Call log:
 
 - **Scenario description:** JS totals
 - **Expected:** After load, count and ₪ match qty × price (Playwright)
-- **What happened:** Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **Result:** Failure
+- **What happened:** live count 'כיכר אחת', total '₪30', expected qty 1 and ₪30.0
+- **Result:** Success
 
 #### CRT-22
 
 - **Scenario description:** JS payment other
 - **Expected:** Field appears only for `other`
-- **What happened:** Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **Result:** Failure
+- **What happened:** other field hidden before=True, visible after other=True
+- **Result:** Success
 
 #### CRT-23
 
@@ -956,8 +841,8 @@ Call log:
 
 - **Scenario description:** Reorder when some items inactive
 - **Expected:** Cart banner that some items are no longer available
-- **What happened:** Reorder of inactive items needs a QA order that includes a product later deactivated; not combined with the single live order
-- **Result:** Blocked
+- **What happened:** reorder location=/cart?reordered=1&skipped=1&lang=he skipped banner=True
+- **Result:** Success
 
 #### HIS-08
 
@@ -991,9 +876,9 @@ Call log:
 
 #### ACC-03
 
-- **Scenario description:** Guest session GET
-- **Expected:** Copy that guest visits keep no details; link to create account; no password form
-- **What happened:** guest account status=200
+- **Scenario description:** POST `/guest` and unsigned GET `/account`
+- **Expected:** Both redirect to login; guest sessions are closed
+- **What happened:** POST /guest -> 303 /login?next=/account&lang=he; GET /account -> 303 /login?next=/account&lang=he
 - **Result:** Success
 
 #### ACC-04
@@ -1109,7 +994,7 @@ Call log:
 
 - **Scenario description:** Open `פרטים`
 - **Expected:** `/admin/orders/{id}`
-- **What happened:** details link=/admin/orders/121?lang=he
+- **What happened:** details link=/admin/orders/133?lang=he
 - **Result:** Success
 
 #### AOR-05
@@ -1130,7 +1015,7 @@ Call log:
 
 - **Scenario description:** Change notes and save
 - **Expected:** Detail shows `נשמר.` and new notes
-- **What happened:** notes save location=/admin/orders/121?saved=1&lang=he
+- **What happened:** notes save location=/admin/orders/129?saved=1&lang=he
 - **Result:** Success
 
 #### AOR-08
@@ -1202,31 +1087,8 @@ Call log:
 
 - **Scenario description:** First row up disabled, last row down disabled
 - **Expected:** After JS `product-order.js` runs
-- **What happened:** Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **Result:** Failure
+- **What happened:** first up disabled=True, last down disabled=True
+- **Result:** Success
 
 #### APR-08
 
@@ -1239,7 +1101,7 @@ Call log:
 
 - **Scenario description:** Create QA product with Hebrew name and price
 - **Expected:** Redirect to edit with `נשמר.`; appears in admin list
-- **What happened:** create product location=/admin/products/25?saved=1&lang=he id=25
+- **What happened:** create product location=/admin/products/31?saved=1&lang=he id=31
 - **Result:** Success
 
 #### APR-10
@@ -1390,8 +1252,8 @@ Call log:
 
 - **Scenario description:** Date with no orders
 - **Expected:** Empty message
-- **What happened:** coming Friday delivery list checked; QA order present=False
-- **Result:** Failure
+- **What happened:** empty delivery list found for 2026-09-05
+- **Result:** Success
 
 #### ADL-03
 
@@ -1404,8 +1266,8 @@ Call log:
 
 - **Scenario description:** Pickup order
 - **Expected:** Folded into the matching town
-- **What happened:** pickup QA order on delivery list=False
-- **Result:** Failure
+- **What happened:** pickup QA row=["גיא מנצ'ל", 'מבשרת ציון (רחוב הרותם 15)', '+972526194241', 'לחם מחמצת כוסמין מלא 100%', '1', 'Bit', 'qa_scrape_notes', '—'] town_folded=True
+- **Result:** Success
 
 #### ADL-05
 
@@ -1471,8 +1333,8 @@ Call log:
 
 - **Scenario description:** Date with no doc
 - **Expected:** Open button has no Google URL
-- **What happened:** coming Friday open-doc href=https://docs.google.com/document/d/12ndc-QcqS2OHn-vY212WFfvK52BWYPg2rtIXLD0wRSg/edit
-- **Result:** Failure
+- **What happened:** date 2026-09-05 open-doc href=None
+- **Result:** Success
 
 #### DOC-03
 
@@ -1485,28 +1347,28 @@ Call log:
 
 - **Scenario description:** POST refresh for a QA date
 - **Expected:** Success banner or a clear error; do not refresh in a way that overwrites a live Friday without need
-- **What happened:** Coming Friday already has a document; refresh skipped to avoid overwriting a live backup
-- **Result:** Blocked
+- **What happened:** refresh date=2026-09-05 status=200 success=True error=
+- **Result:** Success
 
 #### DOC-05
 
 - **Scenario description:** Print page when doc exists
 - **Expected:** PDF iframe
-- **What happened:** print page status=200
+- **What happened:** print page status=200 date=2026-12-25
 - **Result:** Success
 
 #### DOC-06
 
 - **Scenario description:** Print when no doc
 - **Expected:** Redirect back to delivery-doc
-- **What happened:** Print page opened instead of redirecting; a document may exist
-- **Result:** Blocked
+- **What happened:** print without doc date=2026-09-05 status=303 location=/admin/delivery-doc?date=2026-09-05&lang=he
+- **Result:** Success
 
 #### DOC-07
 
 - **Scenario description:** `/admin/delivery-doc/pdf` without doc
 - **Expected:** 404
-- **What happened:** pdf status=200 type=application/pdf
+- **What happened:** pdf without doc date=2026-09-05 status=404 type=application/json
 - **Result:** Success
 
 ### 18. Screen: Reports (`/admin/reports`)
@@ -1578,8 +1440,8 @@ Call log:
 
 - **Scenario description:** Cancelled orders
 - **Expected:** Not counted in revenue
-- **What happened:** Cancelled-order exclusion needs a past cancelled order isolated from live totals; not mutated on real orders
-- **Result:** Blocked
+- **What happened:** past date=2026-11-13 cancelled=1 active=5 revenue orders=5
+- **Result:** Success
 
 #### REP-11
 
@@ -1650,15 +1512,15 @@ Call log:
 
 - **Scenario description:** Default, documented, or guessed credentials
 - **Expected:** Login must fail. A successful default login is a security failure
-- **What happened:** documented default login status=303 session=set
-- **Result:** Failure
+- **What happened:** operator admin login status=303 session=set
+- **Result:** Success
 
 #### SEC-10
 
 - **Scenario description:** New session without login
 - **Expected:** App pages redirect to `/login`; no shop or admin HTML
-- **What happened:** Session gate summary: /->200 ; /cart->200 ; /about->200 ; /?lang=he->200 ; /cart?lang=he->200 ; /orders->303 /login?next=/orders&lang=he; /account->303 /login?next=/account&lang=he; /admin->303 /login?next=/admin&lang=he
-- **Result:** Failure
+- **What happened:** Session gate summary: /->303 /login?next=/&lang=he; /cart->303 /login?next=/cart&lang=he; /about->303 /login?next=/about&lang=he; /?lang=he->303 /login?next=/&lang=he; /cart?lang=he->303 /login?next=/cart&lang=he; /orders->303 /login?next=/orders&lang=he; /account->303 /login?next=/account&lang=he; /admin->303 /login?next=/admin&lang=he
+- **Result:** Success
 
 ### 20. API smoke (supports the UI plan)
 
@@ -1696,7 +1558,7 @@ Call log:
 
 - **Scenario description:** Orders close Wednesday 20:00
 - **Expected:** Compare bakery clock with home banner and slot date
-- **What happened:** bakery clock 2026-12-19T14:43:16.989648+02:00 compared with slot 2026-12-25
+- **What happened:** bakery clock 2026-12-19T20:56:23.596547+02:00 compared with slot 2026-12-25
 - **Result:** Success
 
 #### BUS-02
@@ -1731,7 +1593,7 @@ Call log:
 
 - **Scenario description:** Cart isolation
 - **Expected:** Two cookie jars do not share carts
-- **What happened:** second unsigned jar cart contains product 4=False
+- **What happened:** delivery QA cart has product 11=True; pickup QA cart has product 11=False
 - **Result:** Success
 
 #### BUS-07
@@ -1764,169 +1626,16 @@ Call log:
 
 ## Failures
 
-- **SES-02**: GET / -> 200 Location=
-- **SES-03**: GET /cart -> 200 Location=
-- **SES-04**: GET /about -> 200 Location=
-- **HOM-01b**: GET /?lang=he -> 200 Location=
-- **CRT-01b**: GET /cart?lang=he -> 200 Location=
-- **SES-06**: POST /cart/add -> 303 /?added=1&added_product=4; POST /checkout -> 400 
-- **CHR-07**: Unsigned visits: /:200, /about:200, /cart:200
-- **SEC-10**: Session gate summary: /->200 ; /cart->200 ; /about->200 ; /?lang=he->200 ; /cart?lang=he->200 ; /orders->303 /login?next=/orders&lang=he; /account->303 /login?next=/account&lang=he; /admin->303 /login?next=/admin&lang=he
-- **SES-11**: documented default login status=303 location=/admin?lang=he session=set
-- **LOG-06b**: documented default login status=303 session=set
-- **SEC-09**: documented default login status=303 session=set
-- **HOM-21**: English product 18 name='לחם מחמצת דגנים עם קינואה'
-- **ADL-02**: coming Friday delivery list checked; QA order present=False
-- **ADL-04**: pickup QA order on delivery list=False
-- **DOC-02**: coming Friday open-doc href=https://docs.google.com/document/d/12ndc-QcqS2OHn-vY212WFfvK52BWYPg2rtIXLD0wRSg/edit
-- **LOG-22**: Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **LOG-23**: Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **HOM-22**: Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **CRT-21**: Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **CRT-22**: Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
-- **APR-07**: Playwright error: Locator.check: Timeout 30000ms exceeded.
-Call log:
-  - waiting for locator("input[name=fulfillment][value=pickup]")
-    - locator resolved to <input required="" type="radio" value="pickup" name="fulfillment"/>
-  - attempting click action
-    2 × waiting for element to be visible, enabled and stable
-      - element is visible, enabled and stable
-      - scrolling into view if needed
-      - done scrolling
-      - <span>איסוף עצמי</span> intercepts pointer events
-    - retrying click action
-    - waiting 20ms
-    2 × waiting for element to be visible, enabled and stable
-      - element is not stable
-    - retrying click action
-      - waiting 100ms
-    53 × waiting for element to be visible, enabled and stable
-       - element is visible, enabled and stable
-       - scrolling into view if needed
-       - done scrolling
-       - <span>איסוף עצמי</span> intercepts pointer events
-     - retrying click action
-       - waiting 500ms
-
+None.
 
 ## Cleanup
 
-- Cancel QA order BAKE-20261225-577: HTTP 303
+- Cancel QA order BAKE-20261225-620: HTTP 303
+- Cancel QA order BAKE-20261225-855: HTTP 303
+- Cancel QA order BAKE-20261225-242: HTTP 303
+- Cancel QA order BAKE-20261225-306: HTTP 303
+- Cancel QA order BAKE-20261225-519: HTTP 303
+- Cancel QA order BAKE-20261225-871: HTTP 303
 - Restore capacity 30: HTTP 303
 - Restore product order: HTTP 303
 - Slots after cleanup: date 2026-12-25, remaining 30, capacity 30

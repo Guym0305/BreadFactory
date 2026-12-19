@@ -267,7 +267,7 @@ There is no guest-login button on the live login page. Test runs do not use gues
 | LOG-22 | JS: choose pickup | City and street disabled; pickup enabled (Playwright) |
 | LOG-23 | JS: choose delivery, pick city | Street enabled and required (Playwright) |
 
-`POST /guest` still exists in the app. Confirm whether the live UI exposes it. On the scanned login page it did not.
+`POST /guest` still exists, and it redirects to login. Guest checkout is closed.
 
 ---
 
@@ -431,7 +431,7 @@ Requires a customer session.
 | --- | --- | --- |
 | ACC-01 | Anonymous GET | Login with `next=/account` |
 | ACC-02 | Customer GET | Username shown; profile form; password form |
-| ACC-03 | Guest session GET | Copy that guest visits keep no details; link to create account; no password form |
+| ACC-03 | POST `/guest` and unsigned GET `/account` | Both redirect to login; guest sessions are closed |
 | ACC-04 | Save valid profile | Redirect `/account?saved=1`; banner `הפרטים עודכנו.` |
 | ACC-05 | Switch delivery ↔ pickup and save | Stored address prefix changes |
 | ACC-06 | Wrong current password | `הסיסמה הנוכחית שגויה.` |

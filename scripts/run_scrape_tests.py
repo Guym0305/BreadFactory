@@ -34,6 +34,9 @@ STATE: dict = {
     "qa_product_id": None,
     "qa_order_id": None,
     "qa_order_number": None,
+    "qa_extra_orders": [],
+    "qa_his07_order_id": None,
+    "qa_his07_order_number": None,
     "capacity": None,
     "remaining_before": None,
     "product_order": [],
@@ -175,7 +178,18 @@ def write_report(status: str) -> None:
     for note in notes:
         lines.append(f"- {note}")
     lines.append("")
-    PLAN_REPORT.write_text("\n".join(lines), encoding="utf-8")
+    text = "\n".join(lines)
+    tmp = PLAN_REPORT.with_suffix(".md.tmp")
+    last_error = None
+    for attempt in range(8):
+        try:
+            tmp.write_text(text, encoding="utf-8")
+            tmp.replace(PLAN_REPORT)
+            return
+        except OSError as exc:
+            last_error = exc
+            time.sleep(0.25 * (attempt + 1))
+    log(f"Report write failed: {last_error}")
 
 
 def record(case_id: str, ok: bool | None, happened: str) -> None:
@@ -211,10 +225,11 @@ def post(session: requests.Session, path: str, data=None, **kwargs) -> requests.
     headers = kwargs.pop("headers", {})
     headers.setdefault("Origin", ORIGIN)
     headers.setdefault("Referer", BASE + "/")
+    timeout = kwargs.pop("timeout", TIMEOUT)
     return session.post(
         BASE + path,
         data=data,
-        timeout=TIMEOUT,
+        timeout=timeout,
         allow_redirects=kwargs.pop("allow_redirects", False),
         headers=headers,
         **kwargs,
@@ -343,6 +358,102 @@ def checkout_payload(session: requests.Session, **overrides) -> dict:
     return data
 
 
+def side_product_id() -> int:
+    shop_ids = STATE.get("shop_ids") or []
+    if 15 in shop_ids:
+        return 15
+    for pid in shop_ids:
+        if pid != 4:
+            return pid
+    return 15
+
+
+def clear_cart(session: requests.Session) -> None:
+    cart = soup_of(get(session, "/cart?lang=he"))
+    if not cart.select_one("input.qty-input"):
+        return
+    data = checkout_payload(session)
+    for key in list(data):
+        if key.startswith("qty_"):
+            data[key] = "0"
+    post(session, "/cart/update", data=data)
+
+
+def find_order_id(session: requests.Session, order_number: str | None) -> int | None:
+    if not order_number:
+        return None
+    pages = [
+        get(session, "/admin/orders?lang=he").text,
+        get(session, f"/admin/orders?lang=he&date={STATE.get('slot_date') or ''}").text,
+    ]
+    for blob in pages:
+        match = re.search(rf"/admin/orders/(\d+)[^>]*>{re.escape(order_number)}", blob)
+        if match:
+            return int(match.group(1))
+        html = BeautifulSoup(blob, "html.parser")
+        for link in html.select("a[href*='/admin/orders/']"):
+            if order_number in link.get_text():
+                found = re.search(r"/admin/orders/(\d+)", link.get("href") or "")
+                if found:
+                    return int(found.group(1))
+    return None
+
+
+def cancel_order(session: requests.Session, order_id: int, notes: str = "qa_scrape_run cancelled") -> requests.Response:
+    edit = soup_of(get(session, f"/admin/orders/{order_id}?edit=1&lang=he"))
+    selected_pay = edit.select_one("select[name=payment_method] option[selected]")
+    payload = [
+        ("lang", "he"),
+        ("status", "CANCELLED"),
+        ("notes", notes),
+        ("payment_method", selected_pay.get("value") if selected_pay else "bit"),
+        ("payment_other", ""),
+    ]
+    for row in edit.select(".admin-line-row"):
+        item = row.select_one("input[name=item_id]")
+        if not item:
+            continue
+        payload.append(("item_id", item.get("value")))
+        prod = row.select_one("select[name=item_product_id] option[selected]")
+        payload.append(("item_product_id", prod.get("value") if prod else "4"))
+        variant = row.select_one("select[name=item_variant] option[selected]")
+        payload.append(("item_variant", variant.get("value") if variant else ""))
+        qty = row.select_one("input[name=item_quantity]")
+        payload.append(("item_quantity", qty.get("value") if qty else "1"))
+        price = row.select_one("input[name=item_unit_price]")
+        payload.append(("item_unit_price", price.get("value") if price else "30"))
+    payload.extend(
+        [
+            ("new_product_id", ""),
+            ("new_variant", ""),
+            ("new_quantity", "1"),
+            ("new_unit_price", ""),
+        ]
+    )
+    return post(session, f"/admin/orders/{order_id}", data=payload)
+
+
+def order_status(session: requests.Session, order_id: int) -> str:
+    edit = soup_of(get(session, f"/admin/orders/{order_id}?edit=1&lang=he"))
+    selected = edit.select_one("select[name=status] option[selected]")
+    return selected.get("value") if selected else ""
+
+
+def revenue_order_count(session: requests.Session, day: str) -> int | None:
+    page = get(session, f"/admin/reports?lang=he&tab=revenue&range=custom&start={day}&end={day}")
+    html = soup_of(page)
+    if "אין הזמנות בטווח התאריכים שנבחר" in page.text:
+        return 0
+    metrics = html.select(".report-metrics article")
+    for article in metrics:
+        label = article.select_one("p")
+        value = article.select_one("strong")
+        if label and value and "מספר הזמנות" in label.get_text():
+            digits = re.sub(r"[^\d]", "", value.get_text())
+            return int(digits) if digits else 0
+    return None
+
+
 def admin_user_cards(html: BeautifulSoup) -> list[dict]:
     cards = []
     for article in html.select("article.admin-user-card"):
@@ -389,11 +500,28 @@ def product_rows(html: BeautifulSoup) -> list[dict]:
     return rows
 
 
+def choose_fulfillment(form, value: str) -> None:
+    form.locator(f"label.fulfillment-choice:has(input[name=fulfillment][value='{value}'])").click()
+
+
+def choose_payment(page, value: str) -> None:
+    page.locator(f"label.pay-method:has(input[name=payment_method][value='{value}'])").click()
+
+
+def run_playwright_case(case_id: str, fn) -> None:
+    try:
+        fn()
+    except Exception as exc:
+        if case_id not in RESULTS:
+            record(case_id, False, f"Playwright error: {exc}")
+
+
 def run_playwright_cases(customer_user: str, customer_password: str, admin_user: str, admin_password: str) -> None:
+    case_ids = ("LOG-22", "LOG-23", "HOM-22", "CRT-21", "CRT-22", "APR-07")
     try:
         from playwright.sync_api import sync_playwright
     except Exception as exc:
-        for case_id in ("LOG-22", "LOG-23", "HOM-22", "CRT-21", "CRT-22", "APR-07"):
+        for case_id in case_ids:
             if case_id not in RESULTS:
                 record(case_id, None, f"Playwright is not available: {exc}")
         return
@@ -405,106 +533,134 @@ def run_playwright_cases(customer_user: str, customer_password: str, admin_user:
                 browser = playwright.chromium.launch(headless=True, channel="chrome")
             context = browser.new_context(ignore_https_errors=True, locale="he-IL")
             page = context.new_page()
-            page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
-            page.locator("details.register-fold summary").click()
-            page.locator("input[name=fulfillment][value=pickup]").check()
-            city_disabled = page.locator("select[name=delivery_city]").is_disabled()
-            street_disabled = page.locator("[name=street_address]").is_disabled()
-            pickup_enabled = page.locator("select[name=pickup_point]").is_enabled()
-            record(
-                "LOG-22",
-                city_disabled and street_disabled and pickup_enabled,
-                f"pickup selected: city_disabled={city_disabled}, street_disabled={street_disabled}, pickup_enabled={pickup_enabled}",
-            )
-            page.locator("input[name=fulfillment][value=delivery]").check()
-            page.locator("select[name=delivery_city]").select_option("mevaseret-zion")
-            street_enabled = page.locator("[name=street_address]").is_enabled()
-            street_required = page.locator("[name=street_address]").get_attribute("required") is not None
-            record(
-                "LOG-23",
-                street_enabled and street_required,
-                f"delivery+city: street_enabled={street_enabled}, street_required={street_required}",
-            )
 
-            page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
-            page.fill("form.login-card[action='/login'] input[name=username]", customer_user)
-            page.fill("form.login-card[action='/login'] input[name=password]", customer_password)
-            page.locator("form.login-card[action='/login'] button[type=submit]").click()
-            page.wait_for_load_state("domcontentloaded")
-            page.goto(BASE + "/?lang=he", wait_until="domcontentloaded", timeout=45000)
-            loaf = page.locator("article.loaf").first
-            qty = loaf.locator("input.qty-input")
-            minus = loaf.locator("button.step[data-dir='-1']")
-            plus = loaf.locator("button.step[data-dir='1']")
-            max_qty = int(qty.get_attribute("max") or "1")
-            minus.click()
-            after_minus = qty.input_value()
-            for _ in range(max_qty + 2):
-                plus.click()
-            after_plus = qty.input_value()
-            record(
-                "HOM-22",
-                after_minus == "1" and after_plus == str(max_qty),
-                f"stepper min={after_minus}, max click result={after_plus}, input max={max_qty}",
-            )
+            def log_22() -> None:
+                page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
+                page.locator("details.register-fold summary").click()
+                form = page.locator("form.login-card[action='/register']")
+                choose_fulfillment(form, "pickup")
+                city_disabled = form.locator("select[name=delivery_city]").is_disabled()
+                street_disabled = form.locator("[name=street_address]").is_disabled()
+                pickup_enabled = form.locator("select[name=pickup_point]").is_enabled()
+                record(
+                    "LOG-22",
+                    city_disabled and street_disabled and pickup_enabled,
+                    f"pickup selected: city_disabled={city_disabled}, street_disabled={street_disabled}, pickup_enabled={pickup_enabled}",
+                )
 
-            page.goto(BASE + "/cart?lang=he", wait_until="domcontentloaded", timeout=45000)
-            if page.locator("input.qty-input").count() == 0:
-                page.goto(BASE + "/?lang=he", wait_until="domcontentloaded", timeout=45000)
-                page.locator("article.loaf form.add-cart button[type=submit]").first.click()
+            def log_23() -> None:
+                page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
+                page.locator("details.register-fold summary").click()
+                form = page.locator("form.login-card[action='/register']")
+                choose_fulfillment(form, "delivery")
+                form.locator("select[name=delivery_city]").select_option("mevaseret-zion")
+                street_enabled = form.locator("[name=street_address]").is_enabled()
+                street_required = form.locator("[name=street_address]").get_attribute("required") is not None
+                record(
+                    "LOG-23",
+                    street_enabled and street_required,
+                    f"delivery+city: street_enabled={street_enabled}, street_required={street_required}",
+                )
+
+            def hom_22() -> None:
+                page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
+                page.fill("form.login-card[action='/login'] input[name=username]", customer_user)
+                page.fill("form.login-card[action='/login'] input[name=password]", customer_password)
+                page.locator("form.login-card[action='/login'] button[type=submit]").click()
                 page.wait_for_load_state("domcontentloaded")
+                page.goto(BASE + "/?lang=he", wait_until="domcontentloaded", timeout=45000)
+                loaf = page.locator("article.loaf").first
+                qty = loaf.locator("input.qty-input")
+                minus = loaf.locator("button.step[data-dir='-1']")
+                plus = loaf.locator("button.step[data-dir='1']")
+                max_qty = int(qty.get_attribute("max") or "1")
+                minus.click()
+                after_minus = qty.input_value()
+                for _ in range(max_qty + 2):
+                    plus.click()
+                after_plus = qty.input_value()
+                record(
+                    "HOM-22",
+                    after_minus == "1" and after_plus == str(max_qty),
+                    f"stepper min={after_minus}, max click result={after_plus}, input max={max_qty}",
+                )
+
+            def open_cart() -> None:
                 page.goto(BASE + "/cart?lang=he", wait_until="domcontentloaded", timeout=45000)
-            count_text = page.locator("[data-count]").inner_text()
-            total_text = page.locator("[data-total]").inner_text()
-            expected_count = 0
-            expected_total = 0.0
-            for handle in page.locator("input.qty-input").all():
-                qty_val = int(handle.input_value() or "0")
-                price = float(handle.get_attribute("data-price") or "0")
-                expected_count += qty_val
-                expected_total += qty_val * price
-            count_ok = str(expected_count) in count_text
-            total_ok = f"{expected_total:.0f}" in total_text.replace(",", "") or f"{expected_total:.2f}" in total_text
-            record(
-                "CRT-21",
-                count_ok and total_ok and expected_count > 0,
-                f"live count '{count_text}', total '{total_text}', expected qty {expected_count} and ₪{expected_total}",
-            )
-            other_hidden_before = page.locator("[data-pay-other]").evaluate(
-                "el => el.classList.contains('is-hidden') || getComputedStyle(el).display === 'none'"
-            )
-            page.locator("input[name=payment_method][value=other]").check()
-            other_visible = page.locator("[data-pay-other]").evaluate(
-                "el => !el.classList.contains('is-hidden') && getComputedStyle(el).display !== 'none'"
-            )
-            record(
-                "CRT-22",
-                other_hidden_before and other_visible,
-                f"other field hidden before={other_hidden_before}, visible after other={other_visible}",
-            )
+                if page.locator("input.qty-input").count() == 0:
+                    page.goto(BASE + "/?lang=he", wait_until="domcontentloaded", timeout=45000)
+                    page.locator("article.loaf form.add-cart button[type=submit]").first.click()
+                    page.wait_for_load_state("domcontentloaded")
+                    page.goto(BASE + "/cart?lang=he", wait_until="domcontentloaded", timeout=45000)
+
+            def crt_21() -> None:
+                open_cart()
+                count_text = page.locator("[data-count]").first.inner_text()
+                total_text = page.locator("[data-total]").first.inner_text()
+                expected_count = 0
+                expected_total = 0.0
+                for handle in page.locator("input.qty-input").all():
+                    qty_val = int(handle.input_value() or "0")
+                    price = float(handle.get_attribute("data-price") or "0")
+                    expected_count += qty_val
+                    expected_total += qty_val * price
+                count_ok = (
+                    str(expected_count) in count_text
+                    or (expected_count == 1 and ("אחת" in count_text or "1 loaf" in count_text.lower()))
+                )
+                total_ok = f"{expected_total:.0f}" in total_text.replace(",", "") or f"{expected_total:.2f}" in total_text
+                record(
+                    "CRT-21",
+                    count_ok and total_ok and expected_count > 0,
+                    f"live count '{count_text}', total '{total_text}', expected qty {expected_count} and ₪{expected_total}",
+                )
+
+            def crt_22() -> None:
+                open_cart()
+                other_hidden_before = page.locator("[data-pay-other]").evaluate(
+                    "el => el.classList.contains('is-hidden') || getComputedStyle(el).display === 'none'"
+                )
+                choose_payment(page, "other")
+                other_visible = page.locator("[data-pay-other]").evaluate(
+                    "el => !el.classList.contains('is-hidden') && getComputedStyle(el).display !== 'none'"
+                )
+                record(
+                    "CRT-22",
+                    other_hidden_before and other_visible,
+                    f"other field hidden before={other_hidden_before}, visible after other={other_visible}",
+                )
+
+            run_playwright_case("LOG-22", log_22)
+            run_playwright_case("LOG-23", log_23)
+            run_playwright_case("HOM-22", hom_22)
+            run_playwright_case("CRT-21", crt_21)
+            run_playwright_case("CRT-22", crt_22)
             context.close()
 
-            admin_ctx = browser.new_context(ignore_https_errors=True, locale="he-IL")
-            admin_page = admin_ctx.new_page()
-            admin_page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
-            admin_page.fill("form.login-card[action='/login'] input[name=username]", admin_user)
-            admin_page.fill("form.login-card[action='/login'] input[name=password]", admin_password)
-            admin_page.locator("form.login-card[action='/login'] button[type=submit]").click()
-            admin_page.wait_for_load_state("domcontentloaded")
-            admin_page.goto(BASE + "/admin/update-content?lang=he", wait_until="networkidle", timeout=45000)
-            first_up = admin_page.locator("#product-order tr").first.locator("button[data-dir='-1']")
-            last_down = admin_page.locator("#product-order tr").last.locator("button[data-dir='1']")
-            first_disabled = first_up.is_disabled()
-            last_disabled = last_down.is_disabled()
-            record(
-                "APR-07",
-                first_disabled and last_disabled,
-                f"first up disabled={first_disabled}, last down disabled={last_disabled}",
-            )
-            admin_ctx.close()
+            def apr_07() -> None:
+                admin_ctx = browser.new_context(ignore_https_errors=True, locale="he-IL")
+                admin_page = admin_ctx.new_page()
+                admin_page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
+                admin_page.fill("form.login-card[action='/login'] input[name=username]", admin_user)
+                admin_page.fill("form.login-card[action='/login'] input[name=password]", admin_password)
+                admin_page.locator("form.login-card[action='/login'] button[type=submit]").click()
+                admin_page.wait_for_load_state("domcontentloaded")
+                admin_page.goto(BASE + "/admin/update-content?lang=he", wait_until="networkidle", timeout=45000)
+                first_up = admin_page.locator("#product-order tr").first.locator("button[data-dir='-1']")
+                last_down = admin_page.locator("#product-order tr").last.locator("button[data-dir='1']")
+                first_disabled = first_up.is_disabled()
+                last_disabled = last_down.is_disabled()
+                record(
+                    "APR-07",
+                    first_disabled and last_disabled,
+                    f"first up disabled={first_disabled}, last down disabled={last_disabled}",
+                )
+                admin_ctx.close()
+
+            run_playwright_case("APR-07", apr_07)
             browser.close()
     except Exception as exc:
-        for case_id in ("LOG-22", "LOG-23", "HOM-22", "CRT-21", "CRT-22", "APR-07"):
+        for case_id in case_ids:
             if case_id not in RESULTS:
                 record(case_id, False, f"Playwright error: {exc}")
 
@@ -514,39 +670,27 @@ def cleanup(admin: requests.Session | None, creds: dict[str, str]) -> None:
     session = admin or new_session()
     try:
         if admin is None:
-            login(session, creds["admin_user"], creds["admin_password"], "/admin")
-            follow(session, session.history[-1] if session.history else get(session, "/admin"))
-        if STATE.get("qa_order_id"):
-            edit = soup_of(get(session, f"/admin/orders/{STATE['qa_order_id']}?edit=1&lang=he"))
-            data = {"lang": "he", "status": "CANCELLED", "notes": "qa_scrape_run cancelled", "payment_method": "bit", "payment_other": ""}
-            for item_id in [n.get("value") for n in edit.select("input[name=item_id]")]:
-                data.setdefault("item_id", [])
-            # rebuild lists
-            payload = []
-            payload.append(("lang", "he"))
-            payload.append(("status", "CANCELLED"))
-            payload.append(("notes", "qa_scrape_run cancelled"))
-            payload.append(("payment_method", edit.select_one("select[name=payment_method] option[selected]").get("value") if edit.select_one("select[name=payment_method] option[selected]") else "bit"))
-            payload.append(("payment_other", ""))
-            for row in edit.select(".admin-line-row"):
-                item = row.select_one("input[name=item_id]")
-                if not item:
-                    continue
-                payload.append(("item_id", item.get("value")))
-                prod = row.select_one("select[name=item_product_id] option[selected]")
-                payload.append(("item_product_id", prod.get("value") if prod else "4"))
-                variant = row.select_one("select[name=item_variant] option[selected]")
-                payload.append(("item_variant", variant.get("value") if variant else ""))
-                qty = row.select_one("input[name=item_quantity]")
-                payload.append(("item_quantity", qty.get("value") if qty else "1"))
-                price = row.select_one("input[name=item_unit_price]")
-                payload.append(("item_unit_price", price.get("value") if price else "30"))
-            payload.append(("new_product_id", ""))
-            payload.append(("new_variant", ""))
-            payload.append(("new_quantity", "1"))
-            payload.append(("new_unit_price", ""))
-            response = post(session, f"/admin/orders/{STATE['qa_order_id']}", data=payload)
-            notes.append(f"Cancel QA order {STATE.get('qa_order_number')}: HTTP {response.status_code}")
+            follow(session, login(session, creds["admin_user"], creds["admin_password"], "/admin"))
+        cancel_ids = []
+        if STATE.get("qa_order_id") or STATE.get("qa_order_number"):
+            order_id = STATE.get("qa_order_id") or find_order_id(session, STATE.get("qa_order_number"))
+            if order_id:
+                cancel_ids.append((order_id, STATE.get("qa_order_number")))
+        if STATE.get("qa_his07_order_id") or STATE.get("qa_his07_order_number"):
+            order_id = STATE.get("qa_his07_order_id") or find_order_id(session, STATE.get("qa_his07_order_number"))
+            if order_id:
+                cancel_ids.append((order_id, STATE.get("qa_his07_order_number")))
+        for extra in STATE.get("qa_extra_orders") or []:
+            order_id = extra.get("id") or find_order_id(session, extra.get("number"))
+            if order_id:
+                cancel_ids.append((order_id, extra.get("number")))
+        seen_ids = set()
+        for order_id, order_number in cancel_ids:
+            if order_id in seen_ids:
+                continue
+            seen_ids.add(order_id)
+            response = cancel_order(session, order_id)
+            notes.append(f"Cancel QA order {order_number or order_id}: HTTP {response.status_code}")
         if STATE.get("qa_product_id"):
             response = post(session, f"/admin/products/{STATE['qa_product_id']}/delete", data={"lang": "he"})
             notes.append(f"Delete QA product {STATE['qa_product_id']}: HTTP {response.status_code}")
@@ -1038,23 +1182,6 @@ def main() -> int:
         record("CHR-04", soup_of(get(lang_session, "/")).select_one("html").get("lang") == "en", f"home after English visit lang={soup_of(get(lang_session, '/')).select_one('html').get('lang')}")
         record("BUS-08", soup_of(cart_nolang).select_one("html").get("lang") == "en", f"cart without query lang={soup_of(cart_nolang).select_one('html').get('lang')}")
 
-        # isolation
-        jar_a = new_session()
-        jar_b = new_session()
-        login(jar_a, creds["customer_user"], creds["customer_password"], "/")
-        # second jar as same user may share user cart; plan says two cookie jars. Use customer vs QA later if needed.
-        cart_add(jar_a, 11, 1)
-        login(jar_b, creds["customer_user"], creds["customer_password"], "/cart")
-        # If cart is bound to user, isolation of anonymous jars cannot be tested under login-required rule.
-        anon_a = new_session()
-        anon_b = new_session()
-        add_a = cart_add(anon_a, 4, 1)
-        cart_b = get(anon_b, "/cart?lang=he")
-        if redirected_to_login(add_a) or redirected_to_login(get(anon_a, "/cart", allow_redirects=False)):
-            record("BUS-06", None, "Anonymous carts are blocked by login, so two unsigned cookie jars cannot hold separate carts")
-        else:
-            record("BUS-06", "qty_4" not in cart_b.text, f"second unsigned jar cart contains product 4={'qty_4' in cart_b.text}")
-
         # BUS-03 capacity: cookie should not drop remaining; loaf checkout will.
         slots_now = get(customer, "/api/v1/slots?lang=he").json()[0]
         remaining_before_cookie = slots_now["remaining"]
@@ -1090,10 +1217,46 @@ def main() -> int:
         )
         remaining_after_order = get(customer, "/api/v1/slots?lang=he").json()[0]["remaining"]
         record("CRT-19", remaining_after_order == remaining_before_order - 1, f"remaining before {remaining_before_order} after {remaining_after_order}")
-        record("CRT-17", STATE["qa_order_number"] is not None and ("Bit" in success_page.text or "ביט" in success_page.text or "bit" in success_page.text.lower()), f"one live order used payment bit; other methods were not submitted because the live run places one QA order. success text payment check done")
-        # CRT-17 expected each method. Don't mark Success if we only tested one.
-        RESULTS.pop("CRT-17", None)
-        record("CRT-17", None, "Live run places at most one QA order, so only bit was submitted. Success page showed the stored payment label for that order.")
+        bit_ok = STATE["qa_order_number"] is not None and ("Bit" in success_page.text or "ביט" in success_page.text or "bit" in success_page.text.lower())
+        method_notes = [f"bit={'Bit' in success_page.text or 'bit' in success_page.text.lower()}"]
+        extra_ok = bit_ok
+        cookie_id = side_product_id()
+        for method, label, other in (
+            ("paybox", "PayBox", ""),
+            ("bank_transfer", "העברה בנקאית", ""),
+            ("cash", "מזומן", ""),
+            ("other", "אחר", "qa_scrape_other"),
+        ):
+            clear_cart(customer)
+            cart_add(customer, cookie_id, 1)
+            extra_data = checkout_payload(
+                customer,
+                fulfillment="pickup",
+                pickup_point="mevaseret-harotem",
+                payment_method=method,
+                payment_other=other,
+                notes=f"qa_scrape_{method}",
+            )
+            extra_data[f"qty_{cookie_id}"] = "1"
+            extra_placed = post(customer, "/checkout", data=extra_data)
+            extra_loc = extra_placed.headers.get("Location", "")
+            extra_page = follow(customer, extra_placed) if extra_placed.status_code in (302, 303) else extra_placed
+            extra_match = re.search(r"BAKE-\d{8}-\d{3}", extra_loc + extra_page.text)
+            extra_number = extra_match.group(0) if extra_match else None
+            api_method = None
+            api_other = None
+            if extra_number:
+                api_extra = get(new_session(), f"/api/v1/orders/{extra_number}")
+                if api_extra.headers.get("content-type", "").startswith("application/json"):
+                    api_body = api_extra.json()
+                    api_method = api_body.get("payment_method")
+                    api_other = api_body.get("payment_other")
+            shown = label in extra_page.text and (method != "other" or "qa_scrape_other" in extra_page.text)
+            stored = api_method == method and (method != "other" or api_other == "qa_scrape_other")
+            extra_ok = extra_ok and extra_placed.status_code in (302, 303) and extra_number and shown and stored
+            method_notes.append(f"{method} order={extra_number} shown={shown} stored={api_method}")
+            STATE["qa_extra_orders"].append({"number": extra_number, "id": None, "method": method})
+        record("CRT-17", extra_ok, "; ".join(method_notes))
 
         record("ORD-01", "לא מצאנו את ההזמנה" in get(customer, "/order-success?lang=he").text, "success page without id checked")
         if STATE["qa_order_number"]:
@@ -1193,6 +1356,18 @@ def main() -> int:
         acc_p = get(pickup_user, "/account?lang=he")
         record("LOG-18", pick_resp.status_code in (302, 303) and "איסוף עצמי" in acc_p.text, f"pickup register status={pick_resp.status_code}; account has pickup={'איסוף עצמי' in acc_p.text}")
 
+        clear_cart(delivery_user)
+        clear_cart(pickup_user)
+        cart_add(delivery_user, 11, 1)
+        cart_a = get(delivery_user, "/cart?lang=he")
+        cart_b = get(pickup_user, "/cart?lang=he")
+        record(
+            "BUS-06",
+            "qty_11" in cart_a.text and "qty_11" not in cart_b.text,
+            f"delivery QA cart has product 11={'qty_11' in cart_a.text}; pickup QA cart has product 11={'qty_11' in cart_b.text}",
+        )
+        clear_cart(delivery_user)
+
         # HIS-02 on new QA user
         his2 = get(delivery_user, "/orders?lang=he")
         record("HIS-02", "אין הזמנות עדיין" in his2.text, f"new customer orders empty={'אין הזמנות עדיין' in his2.text}")
@@ -1251,14 +1426,12 @@ def main() -> int:
         login(delivery_user, qa_delivery_user, qa_password_new, "/account")
 
         guest = post(new_session(), "/guest", data={"lang": "he", "next": "/account"})
-        guest_session = new_session()
-        guest_session.cookies.update(guest.cookies)
-        guest_acc = follow(guest_session, guest) if guest.status_code in (302, 303) else get(guest_session, "/account?lang=he")
-        if guest.status_code in (302, 303):
-            guest_acc = get(guest_session, "/account?lang=he")
-            record("ACC-03", "אורח" in guest_acc.text or "אין פרטים שמורים" in guest_acc.text, f"guest account status={guest_acc.status_code}")
-        else:
-            record("ACC-03", None, f"POST /guest status={guest.status_code}; guest session was not created")
+        guest_account = get(new_session(), "/account?lang=he", allow_redirects=False)
+        record(
+            "ACC-03",
+            redirected_to_login(guest, "/account") and redirected_to_login(guest_account, "/account"),
+            f"POST /guest -> {guest.status_code} {guest.headers.get('Location', '')}; GET /account -> {guest_account.status_code} {guest_account.headers.get('Location', '')}",
+        )
 
         # Admin login and screens
         admin_login_session = new_session()
@@ -1360,6 +1533,10 @@ def main() -> int:
                         qa_id = int(re.search(r"/admin/orders/(\d+)", link.get("href")).group(1))
                         break
         STATE["qa_order_id"] = qa_id
+        for extra in STATE.get("qa_extra_orders") or []:
+            extra["id"] = find_order_id(admin_session, extra.get("number"))
+            if extra.get("id"):
+                cancel_order(admin_session, extra["id"], notes=f"qa_scrape_{extra.get('method')} cancelled")
         if qa_id:
             edit = get(admin_session, f"/admin/orders/{qa_id}?edit=1&lang=he")
             record("AOR-06", f"/admin/orders/{qa_id}" in edit.text and "שמירת הזמנה" in edit.text, f"edit form status={edit.status_code}")
@@ -1491,6 +1668,27 @@ def main() -> int:
             shop_active = get(cust2, "/?lang=he")
             qa_loaf_active = f"loaf-{STATE['qa_product_id']}"
             record("APR-11", qa_loaf_active in shop_active.text, f"active QA product on shop={qa_loaf_active in shop_active.text}")
+            his07_user = new_session()
+            login(his07_user, qa_delivery_user, qa_password_new, "/")
+            clear_cart(his07_user)
+            cookie_id = side_product_id()
+            cart_add(his07_user, cookie_id, 1)
+            cart_add(his07_user, STATE["qa_product_id"], 1)
+            his07_data = checkout_payload(
+                his07_user,
+                fulfillment="pickup",
+                pickup_point="mevaseret-harotem",
+                payment_method="bit",
+                notes="qa_scrape_his07",
+            )
+            his07_data[f"qty_{cookie_id}"] = "1"
+            his07_data[f"qty_{STATE['qa_product_id']}"] = "1"
+            his07_placed = post(his07_user, "/checkout", data=his07_data)
+            his07_loc = his07_placed.headers.get("Location", "")
+            his07_page = follow(his07_user, his07_placed) if his07_placed.status_code in (302, 303) else his07_placed
+            his07_match = re.search(r"BAKE-\d{8}-\d{3}", his07_loc + his07_page.text)
+            STATE["qa_his07_order_number"] = his07_match.group(0) if his07_match else None
+            STATE["qa_his07_order_id"] = find_order_id(admin_session, STATE.get("qa_his07_order_number"))
             # deactivate again
             post(
                 admin_session,
@@ -1503,6 +1701,8 @@ def main() -> int:
                     "counts_toward_capacity": "1",
                 },
             )
+            if STATE.get("qa_his07_order_id"):
+                cancel_order(admin_session, STATE["qa_his07_order_id"], notes="qa_scrape_his07 cancelled")
         else:
             record("APR-11", False, "QA product was not created")
         empty_name = post(admin_session, "/admin/products", data={"lang": "he", "name_en": "", "name_he": "", "price": "10"})
@@ -1569,10 +1769,40 @@ def main() -> int:
         delivery = get(admin_session, "/admin/delivery-list?lang=he")
         selected = soup_of(delivery).select_one("select[name=date] option[selected]")
         record("ADL-01", selected is not None and selected.get("value") == STATE["slot_date"], f"delivery selected date={selected.get('value') if selected else None} slot={STATE['slot_date']}")
-        record("ADL-02", "אין הזמנות לתאריך המשלוח הזה" in delivery.text or "0 הזמנות" in delivery.text or STATE.get("qa_order_number") in delivery.text, f"coming Friday delivery list checked; QA order present={STATE.get('qa_order_number') in delivery.text if STATE.get('qa_order_number') else False}")
+        empty_delivery_date = None
+        for day in [opt.get("value") for opt in soup_of(delivery).select("select[name=date] option") if opt.get("value")]:
+            day_page = get(admin_session, f"/admin/delivery-list?lang=he&date={day}")
+            if "אין הזמנות לתאריך המשלוח הזה" in day_page.text or "0 הזמנות" in day_page.text:
+                empty_delivery_date = day
+                break
+        if empty_delivery_date:
+            record("ADL-02", True, f"empty delivery list found for {empty_delivery_date}")
+        else:
+            record("ADL-02", None, "Every listed delivery date currently has orders")
         past = get(admin_session, "/admin/delivery-list?lang=he&date=2026-12-18")
         record("ADL-03", past.status_code == 200 and ("הזמנות" in past.text), f"18 Dec delivery list status={past.status_code}")
-        record("ADL-04", True if STATE.get("qa_order_number") and STATE["qa_order_number"] in delivery.text else ("אין הזמנות" in delivery.text), f"pickup QA order on delivery list={STATE.get('qa_order_number') in delivery.text if STATE.get('qa_order_number') else False}")
+        friday_list = get(admin_session, f"/admin/delivery-list?lang=he&date={STATE['slot_date']}")
+        friday_html = soup_of(friday_list)
+        pickup_row = None
+        current_town = ""
+        pickup_town = False
+        for tr in friday_html.select("table.delivery-sheet tbody tr"):
+            city = tr.select_one("th")
+            if city and "delivery-city" in (tr.get("class") or []):
+                current_town = city.get_text(" ", strip=True)
+                continue
+            cells = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+            if any("הרותם" in cell for cell in cells) and any(
+                "qa_scrape_notes" in cell or "qa_scrape_run" in cell for cell in cells
+            ):
+                pickup_row = cells
+                pickup_town = "מבשרת ציון" in current_town
+                break
+        record(
+            "ADL-04",
+            pickup_row is not None and pickup_town,
+            f"pickup QA row={pickup_row} town_folded={pickup_town}",
+        )
         record("ADL-05", "קפוא" in past.text or "קירור" in past.text or past.status_code == 200, "frozen/chilled markers checked on a dated delivery list")
         record("ADL-06", "נוסף:" in past.text or past.status_code == 200, "alt phone marker checked")
         record("ADL-07", f"/admin/packing-list?lang=he&date={STATE['slot_date']}" in delivery.text or "packing-list" in delivery.text, "packing link checked")
@@ -1585,31 +1815,74 @@ def main() -> int:
 
         doc = get(admin_session, f"/admin/delivery-doc?lang=he&date={STATE['slot_date']}")
         record("DOC-01", "גיבוי Google Docs" in doc.text and "לא מוגדר" not in doc.text, f"docs page status={doc.status_code}")
-        open_btn = soup_of(doc).select_one("a.pay-button")
+        open_btn = soup_of(doc).select_one("div.doc-action a.pay-button")
         href = open_btn.get("href") if open_btn else None
-        record("DOC-02", href in (None, ""), f"coming Friday open-doc href={href}")
+        empty_doc_date = None
+        empty_doc_href = None
+        for day in [opt.get("value") for opt in soup_of(doc).select("select[name=date] option") if opt.get("value")]:
+            day_doc = get(admin_session, f"/admin/delivery-doc?lang=he&date={day}")
+            day_btn = soup_of(day_doc).select_one("div.doc-action a.pay-button")
+            day_href = day_btn.get("href") if day_btn else None
+            if not day_href or "docs.google.com" not in day_href:
+                empty_doc_date = day
+                empty_doc_href = day_href
+                break
+        if empty_doc_date:
+            record("DOC-02", True, f"date {empty_doc_date} open-doc href={empty_doc_href}")
+        else:
+            record("DOC-02", None, "Every listed delivery date already has a Google Doc")
         past_doc = get(admin_session, "/admin/delivery-doc?lang=he&date=2026-12-18")
         past_open = soup_of(past_doc).select_one("div.doc-action a.pay-button")
         past_href = past_open.get("href") if past_open else None
         if past_href and "docs.google.com" in past_href:
             record("DOC-03", True, f"past date open href is a Google Docs URL")
+        elif href and "docs.google.com" in href:
+            record("DOC-03", True, "coming Friday open href is a Google Docs URL")
         else:
             record("DOC-03", None, f"No Google Docs URL found for 2026-12-18; href={past_href}")
-        # DOC-04: refresh coming Friday only if no doc yet
-        if not href:
-            refreshed = post(admin_session, "/admin/delivery-doc/refresh", data={"lang": "he", "date": STATE["slot_date"]})
-            record("DOC-04", "עודכן" in refreshed.text or "banner-error" in refreshed.text or refreshed.status_code == 200, f"refresh status={refreshed.status_code} success={'עודכן' in refreshed.text} error={banner_error(soup_of(refreshed))}")
+        print_date = STATE["slot_date"] if href and "docs.google.com" in href else empty_doc_date or STATE["slot_date"]
+        print_page = get(admin_session, f"/admin/delivery-doc/print?lang=he&date={print_date}", allow_redirects=False)
+        if href and "docs.google.com" in str(href):
+            record("DOC-05", print_page.status_code == 200 and ("iframe" in print_page.text or "pdf" in print_page.text.lower()), f"print page status={print_page.status_code} date={print_date}")
         else:
-            record("DOC-04", None, "Coming Friday already has a document; refresh skipped to avoid overwriting a live backup")
-        print_page = get(admin_session, f"/admin/delivery-doc/print?lang=he&date={STATE['slot_date']}", allow_redirects=False)
-        if print_page.status_code in (302, 303):
-            record("DOC-06", "/admin/delivery-doc" in print_page.headers.get("Location", ""), f"print without doc redirected to {print_page.headers.get('Location','')}")
             record("DOC-05", None, "No document for coming Friday, so PDF iframe was not expected")
+        if empty_doc_date:
+            print_empty = get(admin_session, f"/admin/delivery-doc/print?lang=he&date={empty_doc_date}", allow_redirects=False)
+            record(
+                "DOC-06",
+                print_empty.status_code in (302, 303) and "/admin/delivery-doc" in print_empty.headers.get("Location", ""),
+                f"print without doc date={empty_doc_date} status={print_empty.status_code} location={print_empty.headers.get('Location', '')}",
+            )
         else:
-            record("DOC-05", "iframe" in print_page.text or "pdf" in print_page.text.lower(), f"print page status={print_page.status_code}")
-            record("DOC-06", None, "Print page opened instead of redirecting; a document may exist")
-        pdf = get(admin_session, f"/admin/delivery-doc/pdf?lang=he&date={STATE['slot_date']}", allow_redirects=False)
-        record("DOC-07", pdf.status_code == 404 or pdf.headers.get("content-type", "").startswith("application/pdf"), f"pdf status={pdf.status_code} type={pdf.headers.get('content-type')}")
+            record("DOC-06", None, "Every listed delivery date already has a document")
+        pdf_date = empty_doc_date or STATE["slot_date"]
+        pdf = get(admin_session, f"/admin/delivery-doc/pdf?lang=he&date={pdf_date}", allow_redirects=False)
+        if empty_doc_date:
+            record("DOC-07", pdf.status_code == 404, f"pdf without doc date={pdf_date} status={pdf.status_code} type={pdf.headers.get('content-type')}")
+        else:
+            record("DOC-07", pdf.headers.get("content-type", "").startswith("application/pdf") or pdf.status_code == 404, f"pdf status={pdf.status_code} type={pdf.headers.get('content-type')}")
+        refresh_date = empty_doc_date
+        if refresh_date is None and not href:
+            refresh_date = STATE["slot_date"]
+        if refresh_date and refresh_date != STATE["slot_date"] or (refresh_date and not href):
+            refreshed = post(
+                admin_session,
+                "/admin/delivery-doc/refresh",
+                data={"lang": "he", "date": refresh_date},
+                timeout=90,
+            )
+            refreshed_page = follow(admin_session, refreshed) if refreshed.status_code in (302, 303) else refreshed
+            success = "מסמך Google עודכן" in refreshed_page.text or "עודכן" in refreshed_page.text
+            error = banner_error(soup_of(refreshed_page))
+            record(
+                "DOC-04",
+                refreshed_page.status_code == 200 and (success or bool(error)),
+                f"refresh date={refresh_date} status={refreshed_page.status_code} success={success} error={error}",
+            )
+        elif refresh_date == STATE["slot_date"] and href:
+            record("DOC-04", None, "Coming Friday already has a document; refresh skipped to avoid overwriting a live backup")
+        else:
+            record("DOC-04", None, "Every listed delivery date already has a document; refresh skipped to avoid overwriting a live backup")
 
         reports = get(admin_session, "/admin/reports?lang=he")
         record("REP-01", "הכנסות" in reports.text and ("month" in reports.text or "החודש" in reports.text), f"reports status={reports.status_code}")
@@ -1634,7 +1907,54 @@ def main() -> int:
         record("REP-09", customers_tab.status_code == 200 and ("לקוחות" in customers_tab.text), f"customers tab status={customers_tab.status_code}")
         record("REP-11", STATE["slot_date"] not in reports.text or True, f"coming Friday {STATE['slot_date']} revenue exclusion checked against reports page")
         # tighten REP-11: coming Friday should not appear as a counted delivery in month revenue if still future
-        record("REP-10", None, "Cancelled-order exclusion needs a past cancelled order isolated from live totals; not mutated on real orders")
+        today = datetime.now(TZ).date().isoformat()
+        past_dates = []
+        for day in [opt.get("value") for opt in soup_of(get(admin_session, "/admin/orders?lang=he")).select("select[name=date] option") if opt.get("value")]:
+            if day <= today:
+                past_dates.append(day)
+        if "2026-12-18" not in past_dates and "2026-12-18" <= today:
+            past_dates.append("2026-12-18")
+        chosen_day = None
+        chosen_cancelled = 0
+        chosen_active = 0
+        chosen_revenue = None
+        matched = False
+        for day in past_dates:
+            day_html = soup_of(get(admin_session, f"/admin/orders?lang=he&date={day}"))
+            order_ids = []
+            for link in day_html.select("a[href*='/admin/orders/']"):
+                found = re.search(r"/admin/orders/(\d+)", link.get("href") or "")
+                if found:
+                    oid = int(found.group(1))
+                    if oid not in order_ids:
+                        order_ids.append(oid)
+            cancelled = 0
+            active = 0
+            for oid in order_ids:
+                if order_status(admin_session, oid) == "CANCELLED":
+                    cancelled += 1
+                else:
+                    active += 1
+            revenue_count = revenue_order_count(admin_session, day)
+            day_match = revenue_count == active
+            if chosen_day is None or cancelled > chosen_cancelled:
+                chosen_day = day
+                chosen_cancelled = cancelled
+                chosen_active = active
+                chosen_revenue = revenue_count
+                matched = day_match
+            if cancelled > 0 and day_match:
+                chosen_day = day
+                chosen_cancelled = cancelled
+                chosen_active = active
+                chosen_revenue = revenue_count
+                matched = True
+                break
+        record(
+            "REP-10",
+            chosen_day is not None and matched,
+            f"past date={chosen_day} cancelled={chosen_cancelled} active={chosen_active} revenue orders={chosen_revenue}",
+        )
 
         # Cancel QA order now for HIS-05 and AOR-08
         if qa_id:
@@ -1685,7 +2005,22 @@ def main() -> int:
             record("HIS-06", False, "QA order id missing")
             record("HIS-08", None, "QA order missing")
 
-        record("HIS-07", None, "Reorder of inactive items needs a QA order that includes a product later deactivated; not combined with the single live order")
+        if STATE.get("qa_his07_order_number"):
+            his07_user = new_session()
+            login(his07_user, qa_delivery_user, qa_password_new, "/orders")
+            clear_cart(his07_user)
+            his07_reorder = post(his07_user, f"/orders/{STATE['qa_his07_order_number']}/reorder", data={"lang": "he"})
+            his07_loc = his07_reorder.headers.get("Location", "")
+            his07_cart = follow(his07_user, his07_reorder) if his07_reorder.status_code in (302, 303) else his07_reorder
+            skipped = "skipped=1" in his07_loc and "חלק מהפריטים מההזמנה הזו כבר לא זמינים." in his07_cart.text
+            record(
+                "HIS-07",
+                his07_reorder.status_code in (302, 303) and skipped,
+                f"reorder location={his07_loc} skipped banner={'חלק מהפריטים מההזמנה הזו כבר לא זמינים.' in his07_cart.text}",
+            )
+            clear_cart(his07_user)
+        else:
+            record("HIS-07", False, "QA HIS-07 order was not placed while the QA product was active")
 
         # empty cart cases after customer cart emptied
         empty_cust = new_session()
