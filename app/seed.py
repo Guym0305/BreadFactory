@@ -310,6 +310,9 @@ def seed_products(db: Session) -> None:
             db.add(current)
         else:
             for key, value in payload.items():
+                # Keep admin/Drive photo choices. Git paths are only a first-boot fallback.
+                if key == "image_url" and (current.image_url or "").strip():
+                    continue
                 setattr(current, key, value)
             current.is_active = True
         active_keys.add(record["name_en"])

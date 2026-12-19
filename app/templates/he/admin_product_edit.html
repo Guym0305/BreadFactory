@@ -13,7 +13,7 @@
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
-    <form class="admin-form" method="post" action="{% if creating %}/admin/products{% else %}/admin/products/{{ product.id }}{% endif %}">
+    <form class="admin-form admin-form-product" method="post" action="{% if creating %}/admin/products{% else %}/admin/products/{{ product.id }}{% endif %}">
       <input type="hidden" name="lang" value="he">
       <label>
         <span>שם (אנגלית)</span>
@@ -46,7 +46,7 @@
       <label>
         <span>כתובת תמונה</span>
         <input name="image_url" maxlength="255" value="{{ form.get('image_url', product.image_url or '') }}">
-        <span class="admin-muted">ניתן להשאיר נתיב מ־/static/images/catalog/… או לבחור תמונה מ־Drive למטה.</span>
+        <span class="admin-muted">בחרו תמונה מ־Google Drive למטה. הכתובת תתמלא אוטומטית, ואז שמרו את המוצר.</span>
       </label>
       {% include "he/admin_product_pictures.html" %}
       <label>

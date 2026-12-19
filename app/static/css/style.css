@@ -1238,6 +1238,10 @@ html[lang="he"] .fulfillment legend {
   margin: 1.25rem 0 1.5rem;
 }
 
+.admin-form.admin-form-product {
+  max-width: 52rem;
+}
+
 .admin-form-inline {
   margin-top: 0.85rem;
 }
@@ -1593,6 +1597,10 @@ button.text-button {
 
 .product-pictures-status.banner-error {
   color: var(--color-error, #8b2e2e);
+}
+
+.product-pictures-selected {
+  margin: 0.5rem 0 0;
 }
 
 .print-list {

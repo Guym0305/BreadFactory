@@ -13,7 +13,7 @@
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
-    <form class="admin-form" method="post" action="{% if creating %}/admin/products{% else %}/admin/products/{{ product.id }}{% endif %}">
+    <form class="admin-form admin-form-product" method="post" action="{% if creating %}/admin/products{% else %}/admin/products/{{ product.id }}{% endif %}">
       <input type="hidden" name="lang" value="en">
       <label>
         <span>Name (English)</span>
@@ -46,7 +46,7 @@
       <label>
         <span>Image URL</span>
         <input name="image_url" maxlength="255" value="{{ form.get('image_url', product.image_url or '') }}">
-        <span class="admin-muted">Use a /static/images/catalog/… path or pick a Drive photo below.</span>
+        <span class="admin-muted">Pick a Google Drive photo below. The URL fills in automatically, then save the product.</span>
       </label>
       {% include "en/admin_product_pictures.html" %}
       <label>

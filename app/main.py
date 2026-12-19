@@ -12,6 +12,7 @@ from app.migrate import run_migrations
 from app.seed import seed_products
 from app.services.auth import SESSION_COOKIE, session_user_id
 from app.services.order_mail import order_mail_status
+from app.services.product_pictures import pictures_enabled, sync_product_pictures_from_drive
 from app.web import router as pages
 
 logging.basicConfig(level=logging.INFO)
@@ -24,6 +25,12 @@ def _startup() -> None:
     db = SessionLocal()
     try:
         seed_products(db)
+        if pictures_enabled():
+            try:
+                updated = sync_product_pictures_from_drive(db)
+                logger.info("Drive catalog pictures updated: %s", updated)
+            except Exception:
+                logger.exception("Could not sync product pictures from Google Drive")
     finally:
         db.close()
 

@@ -9,6 +9,7 @@ from app.models.bakery import Customer, Order, OrderItem, OrderStatus, Product, 
 from app.seed import sort_catalog
 from app.services.auth import hash_password
 from app.services.errors import CheckoutError
+from app.services.product_pictures import normalize_product_image_url
 from app.services.places import DELIVERY_CITIES, address_form_fields
 from app.services.slots import cycle_for
 from app.services.variants import clean_variant, line_title
@@ -214,7 +215,7 @@ def _cleaned_product_fields(
         "ingredients_he": ingredients_he_clean,
         "ingredients": ingredients_en_clean or ingredients_he_clean,
         "price": amount,
-        "image_url": image_url.strip() or None,
+        "image_url": normalize_product_image_url(image_url),
         "is_active": is_active,
         "delivery_limit": limit,
         "counts_toward_capacity": counts_toward_capacity,
