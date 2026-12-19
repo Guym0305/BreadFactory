@@ -329,8 +329,14 @@ def change_own_password(
     db.commit()
 
 
+def is_documented_default_login(username: str, password: str) -> bool:
+    return username.strip().lower() == "admin" and password == "Admin"
+
+
 def authenticate_user(db: Session, username: str, password: str) -> User:
     if not username.strip() or not password:
+        raise CheckoutError(t("login_failed"))
+    if is_documented_default_login(username, password):
         raise CheckoutError(t("login_failed"))
     try:
         normalize_username(username)
@@ -368,6 +374,8 @@ def ensure_admin_user(db: Session) -> None:
     username = settings.admin_username.strip()
     password = settings.admin_password
     if not username or not password:
+        return
+    if is_documented_default_login(username, password):
         return
     if not USERNAME_RE.fullmatch(username):
         return

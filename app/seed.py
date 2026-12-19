@@ -327,5 +327,18 @@ def seed_products(db: Session) -> None:
             # Keep unknown admin-created products active; only retire known legacy stand-ins above.
             pass
 
+    quinoa = (
+        db.query(Product)
+        .filter(Product.name_he == "לחם מחמצת דגנים עם קינואה", Product.is_removed.is_(False))
+        .one_or_none()
+    )
+    if quinoa is not None and (
+        not (quinoa.name_en or "").strip()
+        or quinoa.name_en == quinoa.name_he
+        or any("\u0590" <= char <= "\u05FF" for char in (quinoa.name_en or ""))
+    ):
+        quinoa.name_en = "Sourdough Grain Bread with Quinoa"
+        if not quinoa.name or quinoa.name == quinoa.name_he:
+            quinoa.name = quinoa.name_en
     db.commit()
     ensure_admin_user(db)

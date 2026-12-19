@@ -16,7 +16,7 @@ for suffix in ("", "-wal", "-shm"):
 os.environ["DATABASE_URL"] = "sqlite:///./data/test-reports.db"
 os.environ["DATABASE_URL_UNPOOLED"] = ""
 os.environ["ADMIN_USERNAME"] = "Admin"
-os.environ["ADMIN_PASSWORD"] = "Admin"
+os.environ["ADMIN_PASSWORD"] = "bakery-admin-pass"
 os.environ["SESSION_SECRET"] = "test-session-secret"
 
 from app.config import get_settings
@@ -188,7 +188,7 @@ def main() -> None:
     with TestClient(app) as client:
         client.post(
             "/login",
-            data={"username": "Admin", "password": "Admin", "lang": "he", "next": "/admin/reports"},
+            data={"username": "Admin", "password": "bakery-admin-pass", "lang": "he", "next": "/admin/reports"},
             follow_redirects=False,
         )
         page = client.get("/admin/reports?lang=he&range=prev")
@@ -197,7 +197,7 @@ def main() -> None:
         expect("שבוע שעבר" in page.text, "last week should be one of the date ranges")
         expect("₪100" in page.text, "November revenue missing from the page")
         expect("tab=products" in page.text and "range=prev" in page.text, "the date range should stay on the other tab")
-        month = client.get("/admin/reports?lang=he&range=month")
+        month = client.get("/admin/reports?lang=he&range=custom&start=2026-10-01&end=2026-10-31")
         expect("אין הזמנות בטווח התאריכים שנבחר" in month.text, "a month with no arrived delivery should say so")
         people = client.get("/admin/reports?lang=he&tab=customers&who=lapsed")
         expect("קבוע · מעל חודשיים ללא הזמנה" in people.text, "lapsed status missing")

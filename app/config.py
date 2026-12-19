@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     session_secret: str = "dev-bread-factory-session-change-me"
     # Empty = use Cloud Run K_REVISION (new deploy logs everyone out) or "local".
     session_epoch: str = ""
-    admin_username: str = "Admin"
-    admin_password: str = "Admin"
+    admin_username: str = ""
+    admin_password: str = ""
     grow_api_key: str = ""
     grow_page_code: str = ""
     grow_user_id: str = ""

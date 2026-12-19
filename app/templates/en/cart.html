@@ -23,7 +23,6 @@
     {% if not lines %}
       <div class="cart-empty">
         <p>Your cart is empty.</p>
-        <p>You can place an order without an account. <a href="/login?lang=en&amp;next=/cart">Have an account? Sign in</a> to use your saved details.</p>
         <p><a class="pay-button" href="/?lang=en#the-bake">Browse this week's bake</a></p>
       </div>
     {% endif %}
@@ -73,7 +72,7 @@
       <div class="details" id="details">
         <h2>Contact</h2>
         {% if not current_user %}
-          <p class="meta">You can place an order without an account. <a href="/login?lang=en&amp;next=/cart">Have an account? Sign in</a> to use your saved details.</p>
+          <p class="meta"><a href="/login?lang=en&amp;next=/cart">Sign in</a> to use your saved details.</p>
         {% endif %}
         <label>
           <span>Full name</span>

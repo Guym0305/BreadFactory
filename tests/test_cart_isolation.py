@@ -24,6 +24,26 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
+def register(client: TestClient, username: str, phone: str) -> None:
+    response = client.post(
+        "/register",
+        data={
+            "username": username,
+            "password": "secret12",
+            "full_name": username,
+            "phone": phone,
+            "email": f"{username}@example.com",
+            "fulfillment": "pickup",
+            "pickup_point": "mevaseret-harotem",
+            "lang": "en",
+            "next": "/",
+        },
+        follow_redirects=False,
+    )
+    if response.status_code != 303:
+        raise SystemExit(f"{username} registration failed")
+
+
 def main() -> None:
     with TestClient(app) as visitor:
         products = visitor.get("/api/v1/products").json()
@@ -40,13 +60,13 @@ def main() -> None:
             },
             follow_redirects=False,
         )
-        if added.status_code != 303:
-            raise SystemExit("anonymous add did not redirect")
-        home = visitor.get("/").text
-        if 'class="cart-count">1<' not in home:
-            raise SystemExit("anonymous cart should hold one loaf")
+        if added.status_code != 303 or "/login" not in added.headers.get("location", ""):
+            raise SystemExit("anonymous add should ask for login")
+        home = visitor.get("/", follow_redirects=False)
+        if home.status_code != 303 or "/login" not in home.headers.get("location", ""):
+            raise SystemExit("anonymous shop should ask for login")
     with TestClient(app) as client:
-        client.post("/guest", data={"lang": "en", "next": "/"}, follow_redirects=False)
+        register(client, "cart_one", "0507222001")
         products = client.get("/api/v1/products").json()
         product_id = products[0]["id"]
         day = client.get("/api/v1/slots?lang=en").json()[0]["date"]
@@ -63,9 +83,9 @@ def main() -> None:
         )
         home = client.get("/").text
         if 'class="cart-count">2<' not in home:
-            raise SystemExit("guest cart should hold two loaves")
+            raise SystemExit("customer cart should hold two loaves")
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
-        client.post("/guest", data={"lang": "en", "next": "/"}, follow_redirects=False)
+        register(client, "cart_two", "0507222002")
         cart_page = client.get("/cart?lang=en").text
         if "Browse this week's bake" not in cart_page:
             raise SystemExit("cart must not follow another user")

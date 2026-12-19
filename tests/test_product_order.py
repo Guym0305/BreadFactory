@@ -18,7 +18,7 @@ os.environ["DATABASE_URL"] = "sqlite:///./data/test-product-order.db"
 os.environ["DATABASE_URL_UNPOOLED"] = ""
 os.environ["SESSION_SECRET"] = "test-session-secret"
 os.environ["ADMIN_USERNAME"] = "Admin"
-os.environ["ADMIN_PASSWORD"] = "Admin"
+os.environ["ADMIN_PASSWORD"] = "bakery-admin-pass"
 os.environ["GROW_API_KEY"] = ""
 
 from app.config import get_settings
@@ -39,7 +39,7 @@ def main() -> None:
     with TestClient(app) as client:
         login = client.post(
             "/login",
-            data={"username": "Admin", "password": "Admin", "lang": "en", "next": "/admin/update-content"},
+            data={"username": "Admin", "password": "bakery-admin-pass", "lang": "en", "next": "/admin/update-content"},
             follow_redirects=False,
         )
         expect(login.status_code == 303, f"admin login failed: {login.status_code}")
@@ -77,6 +77,21 @@ def main() -> None:
         expect(still == swapped, "a rejected save should leave the order unchanged")
 
         client.cookies.clear()
+        client.post(
+            "/register",
+            data={
+                "username": "order_shopper",
+                "password": "secret12",
+                "full_name": "Order Shopper",
+                "phone": "0507111222",
+                "email": "order.shopper@example.com",
+                "fulfillment": "pickup",
+                "pickup_point": "mevaseret-harotem",
+                "lang": "en",
+                "next": "/",
+            },
+            follow_redirects=False,
+        )
         shop = client.get("/?lang=en")
         expect(shop.status_code == 200, "shop should open")
         first = shop.text.find(f"<h3>{names[swapped[0]]}</h3>")

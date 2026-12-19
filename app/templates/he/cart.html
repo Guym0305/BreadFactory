@@ -23,7 +23,6 @@
     {% if not lines %}
       <div class="cart-empty">
         <p>הסל ריק.</p>
-        <p>אפשר לשלוח הזמנה בלי חשבון. <a href="/login?lang=he&amp;next=/cart">יש חשבון? התחברו</a> כדי למלא את הפרטים השמורים.</p>
         <p><a class="pay-button" href="/?lang=he#the-bake">למבחר השבוע</a></p>
       </div>
     {% endif %}
@@ -73,7 +72,7 @@
       <div class="details" id="details">
         <h2>יצירת קשר</h2>
         {% if not current_user %}
-          <p class="meta">אפשר לשלוח הזמנה בלי חשבון. <a href="/login?lang=he&amp;next=/cart">יש חשבון? התחברו</a> כדי למלא את הפרטים השמורים.</p>
+          <p class="meta"><a href="/login?lang=he&amp;next=/cart">התחברו</a> כדי למלא את הפרטים השמורים.</p>
         {% endif %}
         <label>
           <span>שם מלא</span>

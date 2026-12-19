@@ -16,7 +16,7 @@ os.environ["DATABASE_URL"] = "sqlite:///./data/test-product-pictures.db"
 os.environ["DATABASE_URL_UNPOOLED"] = ""
 os.environ["SESSION_SECRET"] = "test-session-secret"
 os.environ["ADMIN_USERNAME"] = "Admin"
-os.environ["ADMIN_PASSWORD"] = "Admin"
+os.environ["ADMIN_PASSWORD"] = "bakery-admin-pass"
 os.environ["GROW_API_KEY"] = ""
 os.environ["GOOGLE_DOCS_BACKUP"] = "false"
 

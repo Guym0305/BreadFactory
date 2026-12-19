@@ -23,7 +23,7 @@ os.environ["GROW_WEBHOOK_SECRET"] = ""
 os.environ["PUBLIC_BASE_URL"] = "http://127.0.0.1:8000"
 os.environ["SESSION_SECRET"] = "test-session-secret"
 os.environ["ADMIN_USERNAME"] = "Admin"
-os.environ["ADMIN_PASSWORD"] = "Admin"
+os.environ["ADMIN_PASSWORD"] = "bakery-admin-pass"
 
 from app.config import get_settings
 
@@ -59,9 +59,30 @@ def customer(phone: str, day: str, product_id: int, quantity: int, method: str =
     return payload
 
 
+_customer_seq = 0
+
+
 def become_guest(client: TestClient) -> None:
-    response = client.post("/guest", data={"lang": "en", "next": "/"}, follow_redirects=False)
-    expect(response.status_code == 303, f"guest login failed: {response.status_code}")
+    """Sign in a shop customer. Guest checkout is no longer offered."""
+    global _customer_seq
+    _customer_seq += 1
+    username = f"shopper_{_customer_seq}"
+    response = client.post(
+        "/register",
+        data={
+            "username": username,
+            "password": "secret12",
+            "full_name": "Shop Customer",
+            "phone": f"0507000{_customer_seq:03d}",
+            "email": f"{username}@example.com",
+            "fulfillment": "pickup",
+            "pickup_point": "mevaseret-harotem",
+            "lang": "en",
+            "next": "/",
+        },
+        follow_redirects=False,
+    )
+    expect(response.status_code == 303, f"customer login failed: {response.status_code}")
 
 
 def main() -> None:
@@ -77,30 +98,32 @@ def main() -> None:
 
     with TestClient(app) as client:
         opened = client.get("/?lang=en", follow_redirects=False)
-        expect(opened.status_code == 200, "catalog should open without an account")
-        expect("Sign in" in opened.text, "sign-in link missing")
-        expect("account-chip" not in opened.text, "anonymous visit should not show an account")
-        expect("When can you order?" in opened.text, "home is missing the Wednesday deadline")
-        expect("hero-loaf.jpg" in opened.text, "catalog hero photo missing")
-        expect("/static/images/logo-mark.png" in opened.text, "bakery logo missing from the catalog")
-        expect('dir="ltr"' in opened.text, "english page should read left to right")
+        expect(opened.status_code == 303, "catalog should require login")
+        expect("/login" in opened.headers["location"], opened.headers["location"])
         locked_orders = client.get("/orders?lang=en", follow_redirects=False)
         expect(locked_orders.status_code == 303, "order history should require login")
         expect("/login" in locked_orders.headers["location"], locked_orders.headers["location"])
+        default_login = client.post(
+            "/login",
+            data={"username": "Admin", "password": "Admin", "lang": "en", "next": "/"},
+            follow_redirects=False,
+        )
+        expect(default_login.status_code == 400, "documented default admin login should fail")
 
         login_page = client.get("/login?lang=en")
         expect(login_page.status_code == 200, "login page missing")
+        expect("Sign in" in login_page.text, "sign-in link missing")
         expect("Back to the menu" in login_page.text, "menu link missing")
         expect("Create account" in login_page.text, "register form missing")
         expect("country-classic.jpg" in login_page.text, "login photo missing")
         expect("Pickup" in login_page.text, "pickup choice missing")
         expect("Har Adar" in login_page.text, "delivery towns missing")
         expect("Yehuda Winery in Moshav Shoresh" in login_page.text, "pickup points missing")
-        browse = client.get("/cart?lang=en")
-        expect(browse.status_code == 200, "cart should open without an account")
-        expect("Have an account? Sign in" in browse.text, "cart sign-in prompt missing")
-        expect("Browse this week's bake" in browse.text, "empty cart should return to the catalog")
-        expect("Place order" not in browse.text, "an empty cart should not offer checkout")
+        browse = client.get("/cart?lang=en", follow_redirects=False)
+        expect(browse.status_code == 303, "cart should require login")
+        expect("/login" in browse.headers["location"], browse.headers["location"])
+        about_locked = client.get("/about?lang=en", follow_redirects=False)
+        expect(about_locked.status_code == 303, "about should require login")
 
         become_guest(client)
         home = client.get("/?lang=en")
@@ -115,9 +138,11 @@ def main() -> None:
         expect("100% Whole Spelt Sourdough" in home.text, "new catalog product missing")
         expect("Playfair+Display" in home.text, "serif face is not loaded")
         expect('lang="en"' in home.text, "english page is missing its language")
-        expect("Guest" in home.text, "guest account chip missing")
+        expect("shopper_" in home.text, "customer account chip missing")
         expect("About us" in home.text, "about link missing")
         expect("Payment by Grow" not in home.text, "Grow payment copy should be gone")
+        expect('dir="ltr"' in home.text, "english page should read left to right")
+        expect("/static/images/logo-mark.png" in home.text, "bakery logo missing from the catalog")
 
         about = client.get("/about?lang=en")
         expect(about.status_code == 200, "about page missing")
@@ -362,6 +387,10 @@ def main() -> None:
             "delivery_date": day,
             "qty_" + str(product_id): "1",
             "full_name": "",
+            "phone": "0507000998",
+            "email": "cloud.form@example.com",
+            "fulfillment": "pickup",
+            "pickup_point": "mevaseret-harotem",
             "payment_method": "cash",
             "lang": "en",
         }
@@ -386,6 +415,10 @@ def main() -> None:
                 "delivery_date": day,
                 "qty_" + str(product_id): "1",
                 "full_name": "",
+                "phone": "0507000997",
+                "email": "blank.name@example.com",
+                "fulfillment": "pickup",
+                "pickup_point": "mevaseret-harotem",
                 "payment_method": "cash",
                 "lang": "en",
             },
@@ -410,9 +443,9 @@ def main() -> None:
         db = SessionLocal()
         try:
             stored = db.query(Order).filter_by(order_number=order_number).one()
-            guest = db.query(User).filter(User.is_guest.is_(True)).order_by(User.id.desc()).first()
-            expect(guest is not None, "guest user missing")
-            expect(stored.customer_id == guest.customer_id, "order should use the signed-in customer")
+            shopper = db.query(User).filter(User.is_guest.is_(False), User.is_admin.is_(False)).order_by(User.id.desc()).first()
+            expect(shopper is not None, "signed-in customer missing")
+            expect(stored.customer_id == shopper.customer_id, "order should use the signed-in customer")
             expect(stored.payment_method == "paybox", stored.payment_method)
             expect(stored.payment_url is None, "payment_url should stay empty")
             admin = db.query(User).filter_by(username="Admin").one()
@@ -467,7 +500,7 @@ def main() -> None:
         expect(other.status_code == 303, "form checkout did not redirect")
         expect("/order-success" in other.headers["location"], other.headers["location"])
         other_page = client.get(other.headers["location"])
-        expect("Order confirmed" in other_page.text, "guest form checkout did not confirm the order")
+        expect("Order confirmed" in other_page.text, "customer form checkout did not confirm the order")
         expect("Already rushing to bake order:" in other_page.text, "guest confirmation headline missing")
         expect("Dana Cohen" in other_page.text, "guest customer name missing from confirmation")
         expect("Friends and family" in other_page.text, "other payment text missing")
@@ -523,7 +556,7 @@ def main() -> None:
         become_guest(client)
         hidden = client.get("/orders?lang=en")
         expect(order_number not in hidden.text, "another customer saw this order")
-        expect("No orders yet." in hidden.text, "a new guest should start with an empty history")
+        expect("No orders yet." in hidden.text, "a new customer should start with an empty history")
         stolen = client.post(f"/orders/{order_number}/reorder", data={"lang": "en"})
         expect(stolen.status_code == 404, "another customer copied this order")
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
@@ -633,9 +666,9 @@ def main() -> None:
         expect(hebrew_user.status_code == 303, "Hebrew username registration failed")
         hebrew_home = client.get("/?lang=he")
         expect("גיא_01" in hebrew_home.text, "Hebrew username missing from header")
-        hebrew_cart = client.get("/cart?lang=he")
-        expect('value="pickup" checked' in hebrew_cart.text, "pickup choice was not saved")
-        expect('value="mevaseret-harotem" selected' in hebrew_cart.text, "pickup point was not saved")
+        hebrew_account = client.get("/account?lang=he")
+        expect('value="pickup"' in hebrew_account.text and "checked" in hebrew_account.text, "pickup choice was not saved")
+        expect('value="mevaseret-harotem" selected' in hebrew_account.text, "pickup point was not saved")
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
 
         good_login = client.post(
@@ -698,7 +731,7 @@ def main() -> None:
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
         admin_login = client.post(
             "/login",
-            data={"username": "Admin", "password": "Admin", "lang": "en", "next": "/"},
+            data={"username": "Admin", "password": "bakery-admin-pass", "lang": "en", "next": "/"},
             follow_redirects=False,
         )
         expect(admin_login.status_code == 303, "admin login failed")
@@ -838,7 +871,7 @@ def main() -> None:
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
         admin_again = client.post(
             "/login",
-            data={"username": "Admin", "password": "Admin", "lang": "en", "next": "/"},
+            data={"username": "Admin", "password": "bakery-admin-pass", "lang": "en", "next": "/"},
             follow_redirects=False,
         )
         expect(admin_again.status_code == 303, "admin re-login failed")
@@ -950,16 +983,8 @@ def main() -> None:
             },
             follow_redirects=False,
         )
-        expect(anon.status_code == 303, "anonymous checkout did not place the order")
-        expect("/order-success" in anon.headers["location"], anon.headers["location"])
-        confirmed = client.get(anon.headers["location"])
-        expect("Anon Buyer" in confirmed.text, "anonymous order name missing")
-        expect("Delivery · Har Adar, 1 Hill Road" in confirmed.text, "anonymous delivery address missing")
-        expect("Guest" in confirmed.text, "checkout should sign in the new guest")
-        anon_orders = client.get("/orders?lang=en")
-        expect(anon_orders.status_code == 200, "guest created at checkout cannot see the order")
-        expect(cookie["name_en"] in anon_orders.text, "anonymous order missing from history")
-        client.post("/logout", data={"lang": "en"}, follow_redirects=False)
+        expect(anon.status_code == 303, "anonymous checkout should ask for login")
+        expect("/login" in anon.headers["location"], anon.headers["location"])
         admin_gate = client.get("/admin?lang=en", follow_redirects=False)
         expect(admin_gate.status_code == 303, "admin desk should still ask for a sign-in")
         expect("/login" in admin_gate.headers["location"], admin_gate.headers["location"])
@@ -970,14 +995,14 @@ def main() -> None:
             data={
                 "lang": "en",
                 "delivery_date": day,
-                "product_id": str(product_id),
+                "product_id": str(cookie["id"]),
                 "quantity": "2",
                 "next": f"/?date={day}&lang=en",
             },
             follow_redirects=False,
         )
         filled = client.get(f"/?date={day}&lang=en")
-        expect('class="cart-count">2<' in filled.text, "guest cart should hold two loaves")
+        expect('class="cart-count">2<' in filled.text, "customer cart should hold two loaves")
         client.post("/logout", data={"lang": "en"}, follow_redirects=False)
         become_guest(client)
         after_switch = client.get("/cart?lang=en")

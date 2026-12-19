@@ -35,7 +35,6 @@ from app.services.auth import (
     authenticate_user,
     change_own_password,
     clear_session,
-    create_guest_user,
     current_user,
     customer_form_defaults,
     login_display_name,
@@ -193,9 +192,11 @@ def _return_path(raw: str | None, flag: str, extra: dict | None = None) -> str:
 
 
 def _shopper(request: Request, db: Session):
-    """A customer, a guest, or nobody. Administrators stay in the admin area."""
+    """A signed-in customer. Administrators stay in the admin area."""
     user = current_user(request, db)
-    if user is not None and user.is_admin:
+    if user is None:
+        return None, _login_redirect(request, request.url.path)
+    if user.is_admin:
         return None, RedirectResponse(redirect_path("/admin"), status_code=303)
     return user, None
 
@@ -475,11 +476,14 @@ def _render_home(
 @router.get("/about")
 def about_page(request: Request, db: Session = Depends(get_db)):
     resolve_lang(request)
+    user = current_user(request, db)
+    if user is None:
+        return _login_redirect(request, "/about")
     return render(
         request,
         "about.html",
         {
-            "current_user": current_user(request, db),
+            "current_user": user,
         },
     )
 
@@ -596,26 +600,7 @@ async def guest_submit(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     _use_lang(request, str(form.get("lang")) if form.get("lang") else None)
     next_path = _next_path(str(form.get("next") or "/"))
-    try:
-        assert_same_origin(request)
-        user = create_guest_user(db)
-    except CheckoutError as exc:
-        return render(
-            request,
-            "login.html",
-            {
-                "next": next_path,
-                "error": exc.message,
-                "mode": "login",
-                "saved_username": "",
-                "saved_register": {},
-                "current_user": None,
-            },
-            status_code=exc.status_code,
-        )
-    response = RedirectResponse(redirect_path(next_path), status_code=303)
-    set_session_user(response, user.id)
-    return response
+    return _login_redirect(request, next_path)
 
 
 @router.post("/logout")
@@ -1896,7 +1881,9 @@ def home(
 ):
     resolve_lang(request)
     user = current_user(request, db)
-    if user is not None and user.is_admin:
+    if user is None:
+        return _login_redirect(request, "/")
+    if user.is_admin:
         return RedirectResponse(redirect_path("/admin"), status_code=302)
     selected = _parse_date(delivery_date)
     week = "coming"
@@ -1912,18 +1899,16 @@ async def start_checkout(request: Request, db: Session = Depends(get_db)):
     saved = _saved_form(form)
     _use_lang(request, saved.get("lang"))
     user = current_user(request, db)
-    if user is not None and user.is_admin:
+    if user is None:
+        return _login_redirect(request, "/cart")
+    if user.is_admin:
         return RedirectResponse(redirect_path("/admin"), status_code=303)
-    created_guest = False
     try:
         assert_same_origin(request)
         data = checkout_from_form(form)
-        if user is None:
-            user = create_guest_user(db)
-            created_guest = True
         order = create_checkout(db, data, user=user)
     except CheckoutError as exc:
-        response = _render_cart(
+        return _render_cart(
             request,
             db,
             error=exc.message,
@@ -1931,20 +1916,17 @@ async def start_checkout(request: Request, db: Session = Depends(get_db)):
             status_code=exc.status_code,
             user=user,
         )
-        if created_guest and user is not None:
-            set_session_user(response, user.id)
-        return response
     response = RedirectResponse(redirect_path(f"/order-success?order_id={order.order_number}"), status_code=303)
     clear_cart(response)
-    if created_guest and user is not None:
-        set_session_user(response, user.id)
     return response
 
 
 @router.get("/checkout/{order_number}")
 def checkout_page(request: Request, order_number: str, db: Session = Depends(get_db)):
     resolve_lang(request)
-    user = current_user(request, db)
+    user, redirect = _customer_or_redirect(request, db, f"/checkout/{order_number}")
+    if redirect is not None:
+        return redirect
     order = get_order(db, order_number)
     if order is None:
         raise HTTPException(status_code=404, detail=t("order_not_found"))
@@ -1961,7 +1943,9 @@ def checkout_page(request: Request, order_number: str, db: Session = Depends(get
 @router.get("/order-success")
 def order_success(request: Request, order_id: str = "", db: Session = Depends(get_db)):
     resolve_lang(request)
-    user = current_user(request, db)
+    user, redirect = _customer_or_redirect(request, db, "/order-success")
+    if redirect is not None:
+        return redirect
     order = get_order(db, order_id) if order_id else None
     if order is not None and _status_value(order) == OrderStatus.CANCELLED.value:
         return RedirectResponse(redirect_path(f"/order-failed?order_id={order.order_number}"), status_code=302)
@@ -1972,7 +1956,9 @@ def order_success(request: Request, order_id: str = "", db: Session = Depends(ge
 @router.get("/order-failed")
 def order_failed(request: Request, order_id: str = "", db: Session = Depends(get_db)):
     resolve_lang(request)
-    user = current_user(request, db)
+    user, redirect = _customer_or_redirect(request, db, "/order-failed")
+    if redirect is not None:
+        return redirect
     order = get_order(db, order_id) if order_id else None
     status = _status_value(order) if order is not None else ""
     return render(request, "order_failed.html", {"order": order, "status": status, "current_user": user})
