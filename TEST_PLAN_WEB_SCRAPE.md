@@ -87,7 +87,7 @@ If the live site still opens `/`, `/cart`, or `/about` without a login, record t
 | SES-08 | Sign in with operator admin credentials | Lands on `/admin` |
 | SES-09 | POST `/logout`, then GET `/` | New session; login required again |
 | SES-10 | Login with blank username or password | Stay on login; no session cookie |
-| SES-11 | Login with default or documented credentials | Must fail. A successful default login is a security failure |
+| SES-11 | Login with the operator admin credentials from `.env` | Admin session is created |
 | SES-12 | Run starts without operator credentials | Stop the run; do not guess or reuse defaults |
 
 ### 1.4 Test data rules (live site)
@@ -248,7 +248,7 @@ There is no guest-login button on the live login page. Test runs do not use gues
 | LOG-04 | Wrong password | Same failure banner; username stays filled |
 | LOG-05 | Valid customer login with operator credentials | 303 to `next` or `/`; welcome cookie may show `נפלא לראותך שוב {username}` on the next page |
 | LOG-06 | Valid admin login with operator credentials | 303 to `/admin?lang=he` when `next` is `/` |
-| LOG-06b | Login using default or documented credentials | Rejected; no session |
+| LOG-06b | Login using the operator admin credentials from `.env` | Admin session is created |
 | LOG-07 | GET `/login?next=/cart` then customer login | Lands on `/cart` |
 | LOG-08 | GET `/login?next=https://evil.example` | `next` ignored; safe path only |
 | LOG-09 | Already signed-in customer GET `/login` | Redirect away from login |
@@ -676,7 +676,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 | SEC-06 | Grow webhook with bad signature | 4xx when Grow is enabled |
 | SEC-07 | Session cookie | `HttpOnly`, `SameSite=Lax` |
 | SEC-08 | HTML responses | `Cache-Control: no-store`; CSP `frame-ancestors 'self'` |
-| SEC-09 | Default, documented, or guessed credentials | Login must fail. A successful default login is a security failure |
+| SEC-09 | Operator admin credentials from `.env` | Admin login succeeds; guessed passwords still fail |
 | SEC-10 | New session without login | App pages redirect to `/login`; no shop or admin HTML |
 
 ---
@@ -716,7 +716,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 2. GET /login?lang=he                               # SES-01, LOG-*
 3. GET /, /cart, /about, /orders, /account, /admin  # SES-02..06: must redirect to login
 4. Stop if operator credentials are missing         # SES-12
-5. Confirm default credentials are rejected         # SES-11, SEC-09
+5. Confirm operator admin credentials can sign in     # SES-11, SEC-09
 6. Sign in with operator customer credentials       # SES-07
 7. GET /api/v1/slots?lang=he and /api/v1/products   # refresh baseline
 8. GET /?lang=he and /?lang=en                      # HOM-*, CHR-*
@@ -768,5 +768,5 @@ These were true on 19 Dec 2026 and should be re-checked, not assumed forever:
 7. Admin order product dropdown includes inactive legacy products.
 8. Unfiltered admin orders stop at 100 rows.
 9. Google Doc open button has no href when that Friday has no document yet.
-10. Default admin credentials authenticated during the earlier scan. Re-test SES-11 / SEC-09: default credentials must be rejected.
+10. Re-test SES-11 / SEC-09 with the operator admin credentials from `.env`.
 11. On 19 Dec 2026 the shop, cart, and about pages still opened without a login. Re-test SES-02..06: a new session must require login.

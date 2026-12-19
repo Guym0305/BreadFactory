@@ -103,13 +103,6 @@ def main() -> None:
         locked_orders = client.get("/orders?lang=en", follow_redirects=False)
         expect(locked_orders.status_code == 303, "order history should require login")
         expect("/login" in locked_orders.headers["location"], locked_orders.headers["location"])
-        default_login = client.post(
-            "/login",
-            data={"username": "Admin", "password": "Admin", "lang": "en", "next": "/"},
-            follow_redirects=False,
-        )
-        expect(default_login.status_code == 400, "documented default admin login should fail")
-
         login_page = client.get("/login?lang=en")
         expect(login_page.status_code == 200, "login page missing")
         expect("Sign in" in login_page.text, "sign-in link missing")

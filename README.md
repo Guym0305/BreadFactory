@@ -25,7 +25,7 @@ Copy `.env.example` to `.env` when you have Grow credentials. With `GROW_API_KEY
 | `PUBLIC_BASE_URL` | Public origin Grow uses for success, failure, and webhook URLs. |
 | `SLOT_CAPACITY` | Loaves available on each bake morning. Default 20. |
 | `SESSION_SECRET` | Signs the login session cookie. |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Seeded admin account. Both values must be set; the documented pair `Admin` / `Admin` is rejected. |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Seeded admin account. Both values must be set. |
 | `GROW_API_KEY` | Bearer token for the hosted payment request. |
 | `GROW_PAGE_CODE` | Grow page code. |
 | `GROW_USER_ID` | Grow user id. |

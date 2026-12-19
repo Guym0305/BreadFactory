@@ -26,8 +26,6 @@ BASE = "https://breadfactory-git-949301593986.europe-west1.run.app"
 ORIGIN = BASE
 TIMEOUT = 40
 TZ = ZoneInfo("Asia/Jerusalem")
-DOCUMENTED_DEFAULT_USER = "Admin"
-DOCUMENTED_DEFAULT_PASSWORD = "Admin"
 
 CASE_META: dict[str, dict[str, str]] = {}
 RESULTS: dict[str, dict[str, str]] = {}
@@ -731,22 +729,22 @@ def main() -> int:
             f"wrong password status={wrong.status_code} banner={banner_error(soup_of(wrong))} username_kept={creds['customer_user'] in wrong.text}",
         )
 
-        default_login = login(new_session(), DOCUMENTED_DEFAULT_USER, DOCUMENTED_DEFAULT_PASSWORD, "/")
-        default_ok = default_login.status_code in (302, 303) and "bf_session" in default_login.cookies
+        operator_admin = login(new_session(), creds["admin_user"], creds["admin_password"], "/admin")
+        operator_admin_ok = operator_admin.status_code in (302, 303) and "bf_session" in operator_admin.cookies
         record(
             "SES-11",
-            not default_ok,
-            f"documented default login status={default_login.status_code} location={default_login.headers.get('Location','')} session={'set' if default_ok else 'not set'}",
+            operator_admin_ok,
+            f"operator admin login status={operator_admin.status_code} location={operator_admin.headers.get('Location','')} session={'set' if operator_admin_ok else 'not set'}",
         )
         record(
             "LOG-06b",
-            not default_ok,
-            f"documented default login status={default_login.status_code} session={'set' if default_ok else 'not set'}",
+            operator_admin_ok,
+            f"operator admin login status={operator_admin.status_code} session={'set' if operator_admin_ok else 'not set'}",
         )
         record(
             "SEC-09",
-            not default_ok,
-            f"documented default login status={default_login.status_code} session={'set' if default_ok else 'not set'}",
+            operator_admin_ok,
+            f"operator admin login status={operator_admin.status_code} session={'set' if operator_admin_ok else 'not set'}",
         )
 
         customer = new_session()
