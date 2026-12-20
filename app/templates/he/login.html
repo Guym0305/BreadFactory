@@ -31,6 +31,12 @@
       </form>
     </div>
 
+    <form class="guest-card" action="/guest" method="post">
+      <input type="hidden" name="lang" value="he">
+      <input type="hidden" name="next" value="{{ next }}">
+      <p>אין צורך בחשבון.</p>
+      <button class="guest-button" type="submit">המשך כאורח</button>
+    </form>
     <a class="guest-button" href="/?lang=he">חזרה לתפריט</a>
     <p class="login-privacy"><a href="/privacy?lang=he">מדיניות פרטיות</a></p>
 

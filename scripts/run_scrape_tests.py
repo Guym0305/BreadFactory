@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -22,7 +23,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 ROOT = Path(__file__).resolve().parents[1]
 PLAN_REPORT = ROOT / "TEST_RESULTS_REPORT.md"
 LOG_PATH = ROOT / "scrape-run.log"
-BASE = "https://breadfactory-git-949301593986.europe-west1.run.app"
+BASE = os.environ.get("SCRAPE_BASE", "https://breadfactory-git-949301593986.europe-west1.run.app").rstrip("/")
 ORIGIN = BASE
 TIMEOUT = 40
 TZ = ZoneInfo("Asia/Jerusalem")
@@ -37,6 +38,7 @@ STATE: dict = {
     "qa_extra_orders": [],
     "qa_his07_order_id": None,
     "qa_his07_order_number": None,
+    "qa_guest_phones": [],
     "capacity": None,
     "remaining_before": None,
     "product_order": [],
@@ -130,7 +132,7 @@ def write_report(status: str) -> None:
         "| Item | Value |",
         "| --- | --- |",
         f"| Run date | {datetime.now(TZ).strftime('%Y-%m-%d %H:%M %Z')} |",
-        "| Environment | Live Cloud Run site |",
+        f"| Environment | {BASE} |",
         "| Customer login | From .env Test_Customer_User |",
         "| Admin login | From .env Test_Admin_User |",
         f"| Total scenarios | {total} |",
@@ -684,6 +686,10 @@ def cleanup(admin: requests.Session | None, creds: dict[str, str]) -> None:
             order_id = extra.get("id") or find_order_id(session, extra.get("number"))
             if order_id:
                 cancel_ids.append((order_id, extra.get("number")))
+        if STATE.get("qa_guest_order_id") or STATE.get("qa_guest_order_number"):
+            order_id = STATE.get("qa_guest_order_id") or find_order_id(session, STATE.get("qa_guest_order_number"))
+            if order_id:
+                cancel_ids.append((order_id, STATE.get("qa_guest_order_number")))
         seen_ids = set()
         for order_id, order_number in cancel_ids:
             if order_id in seen_ids:
@@ -695,11 +701,22 @@ def cleanup(admin: requests.Session | None, creds: dict[str, str]) -> None:
             response = post(session, f"/admin/products/{STATE['qa_product_id']}/delete", data={"lang": "he"})
             notes.append(f"Delete QA product {STATE['qa_product_id']}: HTTP {response.status_code}")
         users_html = soup_of(get(session, "/admin/change-password?lang=he"))
-        for card in admin_user_cards(users_html):
-            if card["username"].startswith("qa_scrape_") or card["username"] in STATE.get("qa_users", []):
-                if card["id"]:
-                    response = post(session, f"/admin/users/{card['id']}/delete", data={"lang": "he"})
-                    notes.append(f"Delete QA user {card['username']}: HTTP {response.status_code}")
+        guest_phones = STATE.get("qa_guest_phones") or []
+        for article in users_html.select("article.admin-user-card"):
+            card_text = article.get_text(" ", strip=True)
+            heading = article.select_one("h2")
+            title = heading.get_text(" ", strip=True) if heading else ""
+            username = title.split("·")[0].strip()
+            delete_form = article.select_one("form[action*='/delete']")
+            user_id = None
+            if delete_form and delete_form.get("action"):
+                match = re.search(r"/admin/users/(\d+)/", delete_form.get("action"))
+                if match:
+                    user_id = int(match.group(1))
+            guest_match = any(phone and phone in card_text for phone in guest_phones)
+            if user_id and (username.startswith("qa_scrape_") or username in STATE.get("qa_users", []) or guest_match):
+                response = post(session, f"/admin/users/{user_id}/delete", data={"lang": "he"})
+                notes.append(f"Delete QA user {username}: HTTP {response.status_code}")
         if STATE.get("capacity") is not None:
             response = post(session, "/admin/capacity", data={"lang": "he", "slot_capacity": str(STATE["capacity"])})
             notes.append(f"Restore capacity {STATE['capacity']}: HTTP {response.status_code}")
@@ -793,29 +810,51 @@ def main() -> int:
         record("LOG-20", back is not None and back.get("href", "").startswith("/"), f"Back link href={back.get('href') if back else None}")
         record(
             "LOG-21",
-            text_has(html_en, "Username") and text_has(html_en, "Password") and text_has(html_en, "Sign in") and text_has(html_en, "First time? Create an account"),
+            text_has(html_en, "Username") and text_has(html_en, "Password") and text_has(html_en, "Sign in") and text_has(html_en, "First time? Create an account") and text_has(html_en, "Continue as Guest"),
             "English login labels checked",
+        )
+        record(
+            "GST-01",
+            html.select_one("form.guest-card[action='/guest']") is not None and text_has(html, "המשך כאורח") and html_en.select_one("form.guest-card[action='/guest']") is not None,
+            f"hebrew guest form={html.select_one('form.guest-card[action=\"/guest\"]') is not None}; english guest form={html_en.select_one('form.guest-card[action=\"/guest\"]') is not None}",
         )
         css = get(anon, "/static/css/style.css")
         record("CHR-06", css.status_code == 200 and "text/css" in css.headers.get("content-type", ""), f"CSS status={css.status_code} type={css.headers.get('content-type')}")
 
-        # Session gate
+        # Session gate: shop and cart stay open for guests; account pages still ask for login
+        public_pages = {
+            "SES-02": "/",
+            "SES-03": "/cart",
+            "HOM-01b": "/?lang=he",
+            "CRT-01b": "/cart?lang=he",
+        }
+        public_ok = True
+        gate_notes = []
+        for case_id, path in public_pages.items():
+            response = get(new_session(), path, allow_redirects=False)
+            ok = response.status_code == 200 and not redirected_to_login(response)
+            if case_id == "CRT-01b":
+                ok = ok and "הסל ריק" in response.text
+            if not ok:
+                public_ok = False
+            gate_notes.append(f"{path}->{response.status_code} {response.headers.get('Location', '')[:80]}")
+            if case_id in CASE_META:
+                record(
+                    case_id,
+                    ok,
+                    f"GET {path} -> {response.status_code} Location={response.headers.get('Location', '')}",
+                )
         gate_paths = {
-            "SES-02": ("/", "/"),
-            "SES-03": ("/cart", "/cart"),
             "SES-04": ("/about", "/about"),
-            "HOM-01b": ("/?lang=he", "/"),
-            "CRT-01b": ("/cart?lang=he", "/cart"),
             "HIS-01": ("/orders", "/orders"),
             "ACC-01": ("/account", "/account"),
             "ADM-01": ("/admin", "/admin"),
         }
         gate_ok = True
-        gate_notes = []
         for case_id, (path, nxt) in gate_paths.items():
             response = get(new_session(), path, allow_redirects=False)
             ok = redirected_to_login(response, nxt) or redirected_to_login(response)
-            if case_id in ("SES-02", "SES-03", "SES-04"):
+            if case_id == "SES-04":
                 ok = redirected_to_login(response, nxt)
             if not ok:
                 gate_ok = False
@@ -837,7 +876,11 @@ def main() -> int:
         )
         add_anon = post(new_session(), "/cart/add", data={"lang": "he", "product_id": "4", "quantity": "1", "delivery_date": "2026-12-25", "next": "/"})
         checkout_anon = post(new_session(), "/checkout", data={"lang": "he", "full_name": "qa", "phone": "0509000000", "email": "qa@example.com"})
-        ses06 = redirected_to_login(add_anon) and redirected_to_login(checkout_anon)
+        ses06 = (
+            add_anon.status_code in (302, 303)
+            and "/login" not in add_anon.headers.get("Location", "")
+            and not redirected_to_login(checkout_anon)
+        )
         record(
             "SES-06",
             ses06,
@@ -845,13 +888,13 @@ def main() -> int:
         )
         chr07_ok = True
         chr07_notes = []
-        for path in ("/", "/about", "/cart"):
+        for path, expect_login in (("/", False), ("/about", True), ("/cart", False)):
             response = get(new_session(), path, allow_redirects=False)
-            ok = redirected_to_login(response)
+            ok = redirected_to_login(response) if expect_login else response.status_code == 200
             chr07_ok = chr07_ok and ok
             chr07_notes.append(f"{path}:{response.status_code}")
         record("CHR-07", chr07_ok, "Unsigned visits: " + ", ".join(chr07_notes))
-        record("SEC-10", gate_ok and ses05 and chr07_ok, "Session gate summary: " + "; ".join(gate_notes))
+        record("SEC-10", public_ok and gate_ok and ses05 and chr07_ok, "Session gate summary: " + "; ".join(gate_notes))
 
         blank = post(new_session(), "/login", data={"username": "", "password": "", "lang": "he", "next": "/"})
         blank_html = soup_of(blank)
@@ -941,6 +984,71 @@ def main() -> int:
 
         refresh_baseline(customer)
         log(f"baseline slot={STATE.get('slot_date')} remaining={STATE.get('slot', {}).get('remaining')} products={len(STATE.get('shop_ids', []))}")
+
+        guest_shop = new_session()
+        guest_login = post(guest_shop, "/guest", data={"lang": "he", "next": "/"})
+        guest_home = follow(guest_shop, guest_login) if guest_login.status_code in (302, 303) else guest_login
+        record(
+            "GST-02",
+            guest_login.status_code in (302, 303) and "bf_session" in guest_login.cookies and "אורח" in guest_home.text,
+            f"POST /guest -> {guest_login.status_code} {guest_login.headers.get('Location','')}; home chip guest={'אורח' in guest_home.text}",
+        )
+        guest_account_page = get(guest_shop, "/account?lang=he")
+        record(
+            "GST-03",
+            guest_account_page.status_code == 200 and "לביקור כאורח אין פרטים שמורים" in guest_account_page.text,
+            f"guest account status={guest_account_page.status_code}",
+        )
+        guest_admin = get(guest_shop, "/admin?lang=he", allow_redirects=False)
+        record(
+            "GST-04",
+            guest_admin.status_code == 403,
+            f"guest GET /admin -> {guest_admin.status_code} {guest_admin.headers.get('Location','')}",
+        )
+
+        anon_shop = new_session()
+        guest_add = cart_add(anon_shop, 4, 1)
+        guest_added = follow(anon_shop, guest_add) if guest_add.status_code in (302, 303) else guest_add
+        record(
+            "GST-05",
+            guest_add.status_code in (302, 303) and "/login" not in guest_add.headers.get("Location", "") and "הפריט נוסף לסל" in guest_added.text,
+            f"unsigned add status={guest_add.status_code} location={guest_add.headers.get('Location','')}",
+        )
+        guest_cart = get(anon_shop, "/cart?lang=he")
+        record(
+            "GST-06",
+            guest_cart.status_code == 200 and "שליחת הזמנה" in guest_cart.text and soup_of(guest_cart).select_one("input[name=qty_4]") is not None,
+            f"unsigned cart status={guest_cart.status_code} checkout={'שליחת הזמנה' in guest_cart.text}",
+        )
+        guest_phone = f"05082{stamp[-5:]}"
+        STATE["qa_guest_phones"].append(guest_phone)
+        guest_order = checkout_payload(
+            anon_shop,
+            full_name="QA Guest Scrape",
+            phone=guest_phone,
+            email=f"qa_scrape_guest{stamp}@example.com",
+            fulfillment="pickup",
+            pickup_point="mevaseret-harotem",
+            payment_method="cash",
+            notes="qa_scrape_guest",
+        )
+        guest_order["qty_4"] = "1"
+        guest_placed = post(anon_shop, "/checkout", data=guest_order)
+        guest_loc = guest_placed.headers.get("Location", "")
+        guest_success = follow(anon_shop, guest_placed) if guest_placed.status_code in (302, 303) else guest_placed
+        guest_match = re.search(r"BAKE-\d{8}-\d{3}", guest_loc + guest_success.text)
+        STATE["qa_guest_order_number"] = guest_match.group(0) if guest_match else None
+        record(
+            "GST-07",
+            guest_placed.status_code in (302, 303) and "/order-success" in guest_loc and STATE["qa_guest_order_number"] and "QA Guest Scrape" in guest_success.text and "אורח" in guest_success.text,
+            f"guest checkout status={guest_placed.status_code} location={guest_loc} order={STATE['qa_guest_order_number']}",
+        )
+        guest_orders = get(anon_shop, "/orders?lang=he")
+        record(
+            "GST-08",
+            guest_orders.status_code == 200 and STATE["qa_guest_order_number"] is not None and STATE["qa_guest_order_number"] in guest_orders.text,
+            f"guest orders status={guest_orders.status_code} order listed={STATE.get('qa_guest_order_number') in guest_orders.text}",
+        )
 
         products_api, products = load_json(customer, "/api/v1/products")
         slots_api, slots = load_json(customer, "/api/v1/slots?lang=he")
@@ -1425,12 +1533,18 @@ def main() -> int:
         # restore QA password for later login if needed
         login(delivery_user, qa_delivery_user, qa_password_new, "/account")
 
-        guest = post(new_session(), "/guest", data={"lang": "he", "next": "/account"})
-        guest_account = get(new_session(), "/account?lang=he", allow_redirects=False)
+        guest_session = new_session()
+        guest = post(guest_session, "/guest", data={"lang": "he", "next": "/account"})
+        guest_account = follow(guest_session, guest) if guest.status_code in (302, 303) else guest
+        unsigned_account = get(new_session(), "/account?lang=he", allow_redirects=False)
         record(
             "ACC-03",
-            redirected_to_login(guest, "/account") and redirected_to_login(guest_account, "/account"),
-            f"POST /guest -> {guest.status_code} {guest.headers.get('Location', '')}; GET /account -> {guest_account.status_code} {guest_account.headers.get('Location', '')}",
+            guest.status_code in (302, 303)
+            and "/account" in guest.headers.get("Location", "")
+            and "bf_session" in guest.cookies
+            and "לביקור כאורח אין פרטים שמורים" in guest_account.text
+            and redirected_to_login(unsigned_account, "/account"),
+            f"POST /guest -> {guest.status_code} {guest.headers.get('Location', '')}; guest account={guest_account.status_code}; unsigned GET /account -> {unsigned_account.status_code} {unsigned_account.headers.get('Location', '')}",
         )
 
         # Admin login and screens

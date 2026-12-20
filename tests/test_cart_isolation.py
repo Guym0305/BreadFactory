@@ -60,8 +60,11 @@ def main() -> None:
             },
             follow_redirects=False,
         )
-        if added.status_code != 303 or "/login" not in added.headers.get("location", ""):
-            raise SystemExit("anonymous add should ask for login")
+        if added.status_code != 303 or "/login" in added.headers.get("location", ""):
+            raise SystemExit("anonymous add should stay on the shop")
+        cart_page = visitor.get("/cart?lang=en", follow_redirects=False)
+        if cart_page.status_code != 200 or 'class="cart-count">1<' not in cart_page.text:
+            raise SystemExit("anonymous cart should hold the loaf")
         home = visitor.get("/", follow_redirects=False)
         if home.status_code != 200:
             raise SystemExit("anonymous shop should show the menu")
