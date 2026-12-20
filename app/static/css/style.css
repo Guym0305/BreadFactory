@@ -1887,6 +1887,23 @@ button.text-button {
   font-size: 0.85rem;
 }
 
+.site-footer a {
+  color: inherit;
+  border-bottom: 1px solid var(--color-gold);
+  text-decoration: none;
+}
+
+.login-privacy {
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+}
+
+.login-privacy a {
+  color: inherit;
+  border-bottom: 1px solid var(--color-gold);
+  text-decoration: none;
+}
+
 .is-mock .site-footer {
   display: none;
 }

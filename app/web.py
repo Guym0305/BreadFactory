@@ -488,6 +488,19 @@ def about_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/privacy")
+def privacy_page(request: Request, db: Session = Depends(get_db)):
+    resolve_lang(request)
+    user = current_user(request, db)
+    return render(
+        request,
+        "privacy.html",
+        {
+            "current_user": user,
+        },
+    )
+
+
 @router.get("/login")
 def login_page(
     request: Request,

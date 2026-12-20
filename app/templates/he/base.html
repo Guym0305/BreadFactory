@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700&family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/style.css?v=57">
+    <link rel="stylesheet" href="/static/css/style.css?v=58">
   </head>
   <body class="{% block body_class %}{% endblock %}">
     <a class="skip" href="#main">דילוג לתוכן</a>
@@ -63,7 +63,7 @@
       {% block content %}{% endblock %}
     </main>
     <footer class="site-footer shell">
-      <p><span class="brand-inline">לחם בהר</span> · נאפה לפי הזמנה</p>
+      <p><span class="brand-inline">לחם בהר</span> · נאפה לפי הזמנה · <a href="/privacy?lang=he" {% if request.url.path == '/privacy' %}aria-current="page"{% endif %}>מדיניות פרטיות</a></p>
     </footer>
     <script src="/static/js/checkout.js?v=20"></script>
   </body>
