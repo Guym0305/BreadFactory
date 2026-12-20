@@ -4,8 +4,8 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.i18n import t
+from app.services.phones import normalize_israeli_phone
 
-PHONE_RE = re.compile(r"\+?\d{9,15}")
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 PAYMENT_METHODS = ("bit", "paybox", "bank_transfer", "cash", "other")
 
@@ -54,8 +54,8 @@ class CheckoutIn(BaseModel):
     @field_validator("phone")
     @classmethod
     def phone_number(cls, value: str) -> str:
-        cleaned = re.sub(r"[\s\-()]", "", value.strip())
-        if not PHONE_RE.fullmatch(cleaned):
+        cleaned = normalize_israeli_phone(value)
+        if cleaned is None:
             raise ValueError(t("phone"))
         return cleaned
 
@@ -64,10 +64,10 @@ class CheckoutIn(BaseModel):
     def optional_alt_phone(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        cleaned = re.sub(r"[\s\-()]", "", value.strip())
-        if not cleaned:
+        if not value.strip():
             return None
-        if not PHONE_RE.fullmatch(cleaned):
+        cleaned = normalize_israeli_phone(value)
+        if cleaned is None:
             raise ValueError(t("alt_phone"))
         return cleaned
 

@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session, joinedload
 from app.config import get_settings
 from app.i18n import t
 from app.models.bakery import Customer, User, utcnow
-from app.schemas.order import EMAIL_RE, PHONE_RE
+from app.schemas.order import EMAIL_RE
 from app.services.errors import CheckoutError
+from app.services.phones import normalize_israeli_phone
 
 SESSION_COOKIE = "bf_session"
 WELCOME_COOKIE = "bf_welcome"
@@ -179,8 +180,8 @@ def normalize_username(value: str) -> str:
 
 
 def normalize_phone(value: str) -> str:
-    cleaned = re.sub(r"[\s\-()]", "", value.strip())
-    if not PHONE_RE.fullmatch(cleaned):
+    cleaned = normalize_israeli_phone(value)
+    if cleaned is None:
         raise CheckoutError(t("phone"))
     return cleaned
 

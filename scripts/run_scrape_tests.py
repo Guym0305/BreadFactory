@@ -45,6 +45,7 @@ STATE: dict = {
     "slot_date": None,
     "shop_ids": [],
     "cleanup_notes": [],
+    "catalog_before": None,
 }
 
 
@@ -296,11 +297,32 @@ def load_json(session: requests.Session, path: str):
     return response, response.json() if response.headers.get("content-type", "").startswith("application/json") else None
 
 
+def catalog_snapshot(products: list | None) -> list[dict]:
+    rows = []
+    for row in products or []:
+        rows.append(
+            {
+                "id": row.get("id"),
+                "name": row.get("name"),
+                "name_en": row.get("name_en"),
+                "name_he": row.get("name_he"),
+                "price": row.get("price"),
+                "is_active": row.get("is_active"),
+                "is_frozen": row.get("is_frozen"),
+                "is_chilled": row.get("is_chilled"),
+                "image_url": row.get("image_url"),
+            }
+        )
+    return rows
+
+
 def refresh_baseline(session: requests.Session) -> None:
     _, products = load_json(session, "/api/v1/products")
     _, slots = load_json(session, "/api/v1/slots?lang=he")
     STATE["products"] = products or []
     STATE["shop_ids"] = [row["id"] for row in (products or [])]
+    if STATE.get("catalog_before") is None:
+        STATE["catalog_before"] = catalog_snapshot(products)
     if slots:
         STATE["slot"] = slots[0]
         STATE["slot_date"] = slots[0]["date"]
@@ -487,21 +509,6 @@ def admin_user_cards(html: BeautifulSoup) -> list[dict]:
     return cards
 
 
-def product_rows(html: BeautifulSoup) -> list[dict]:
-    rows = []
-    for tr in html.select("#product-order tr[data-product-id]"):
-        cells = [td.get_text(" ", strip=True) for td in tr.select("td")]
-        rows.append(
-            {
-                "id": int(tr.get("data-product-id")),
-                "name": cells[1] if len(cells) > 1 else "",
-                "active": cells[7] if len(cells) > 7 else "",
-                "capacity": cells[4] if len(cells) > 4 else "",
-            }
-        )
-    return rows
-
-
 def choose_fulfillment(form, value: str) -> None:
     form.locator(f"label.fulfillment-choice:has(input[name=fulfillment][value='{value}'])").click()
 
@@ -519,7 +526,7 @@ def run_playwright_case(case_id: str, fn) -> None:
 
 
 def run_playwright_cases(customer_user: str, customer_password: str, admin_user: str, admin_password: str) -> None:
-    case_ids = ("LOG-22", "LOG-23", "HOM-22", "CRT-21", "CRT-22", "APR-07")
+    case_ids = ("LOG-22", "LOG-23", "HOM-22", "CRT-21", "CRT-22")
     try:
         from playwright.sync_api import sync_playwright
     except Exception as exc:
@@ -638,28 +645,6 @@ def run_playwright_cases(customer_user: str, customer_password: str, admin_user:
             run_playwright_case("CRT-21", crt_21)
             run_playwright_case("CRT-22", crt_22)
             context.close()
-
-            def apr_07() -> None:
-                admin_ctx = browser.new_context(ignore_https_errors=True, locale="he-IL")
-                admin_page = admin_ctx.new_page()
-                admin_page.goto(BASE + "/login?lang=he", wait_until="domcontentloaded", timeout=45000)
-                admin_page.fill("form.login-card[action='/login'] input[name=username]", admin_user)
-                admin_page.fill("form.login-card[action='/login'] input[name=password]", admin_password)
-                admin_page.locator("form.login-card[action='/login'] button[type=submit]").click()
-                admin_page.wait_for_load_state("domcontentloaded")
-                admin_page.goto(BASE + "/admin/update-content?lang=he", wait_until="networkidle", timeout=45000)
-                first_up = admin_page.locator("#product-order tr").first.locator("button[data-dir='-1']")
-                last_down = admin_page.locator("#product-order tr").last.locator("button[data-dir='1']")
-                first_disabled = first_up.is_disabled()
-                last_disabled = last_down.is_disabled()
-                record(
-                    "APR-07",
-                    first_disabled and last_disabled,
-                    f"first up disabled={first_disabled}, last down disabled={last_disabled}",
-                )
-                admin_ctx.close()
-
-            run_playwright_case("APR-07", apr_07)
             browser.close()
     except Exception as exc:
         for case_id in case_ids:
@@ -697,9 +682,6 @@ def cleanup(admin: requests.Session | None, creds: dict[str, str]) -> None:
             seen_ids.add(order_id)
             response = cancel_order(session, order_id)
             notes.append(f"Cancel QA order {order_number or order_id}: HTTP {response.status_code}")
-        if STATE.get("qa_product_id"):
-            response = post(session, f"/admin/products/{STATE['qa_product_id']}/delete", data={"lang": "he"})
-            notes.append(f"Delete QA product {STATE['qa_product_id']}: HTTP {response.status_code}")
         users_html = soup_of(get(session, "/admin/change-password?lang=he"))
         guest_phones = STATE.get("qa_guest_phones") or []
         for article in users_html.select("article.admin-user-card"):
@@ -717,18 +699,16 @@ def cleanup(admin: requests.Session | None, creds: dict[str, str]) -> None:
             if user_id and (username.startswith("qa_scrape_") or username in STATE.get("qa_users", []) or guest_match):
                 response = post(session, f"/admin/users/{user_id}/delete", data={"lang": "he"})
                 notes.append(f"Delete QA user {username}: HTTP {response.status_code}")
-        if STATE.get("capacity") is not None:
-            response = post(session, "/admin/capacity", data={"lang": "he", "slot_capacity": str(STATE["capacity"])})
-            notes.append(f"Restore capacity {STATE['capacity']}: HTTP {response.status_code}")
-        if STATE.get("product_order"):
-            payload = [("lang", "he")] + [("product_id", str(pid)) for pid in STATE["product_order"]]
-            response = post(session, "/admin/products/order", data=payload)
-            notes.append(f"Restore product order: HTTP {response.status_code}")
         refresh_baseline(new_session())
         notes.append(
             f"Slots after cleanup: date {STATE.get('slot_date')}, remaining {STATE.get('slot', {}).get('remaining')}, capacity {STATE.get('slot', {}).get('capacity')}"
         )
         notes.append(f"Active shop products after cleanup: {STATE.get('shop_ids')}")
+        catalog_after = catalog_snapshot(STATE.get("products"))
+        if STATE.get("catalog_before") == catalog_after:
+            notes.append("Product catalog unchanged")
+        else:
+            notes.append("Product catalog changed during the run")
     except Exception as exc:
         notes.append(f"Cleanup error: {exc}")
     STATE["cleanup_notes"] = notes
@@ -753,7 +733,7 @@ def main() -> int:
     stamp = datetime.now(TZ).strftime("%H%M%S")
     qa_delivery_user = f"qa_scrape_d{stamp}"
     qa_pickup_user = f"qa_scrape_p{stamp}"
-    qa_hebrew_user = "בודק_קיואי"
+    qa_hebrew_user = f"בודק_קיואי_{stamp}"
     admin_session = None
 
     try:
@@ -771,6 +751,8 @@ def main() -> int:
         anon = new_session()
         health = get(anon, "/health")
         record("CHR-05", health.status_code == 200 and health.json() == {"status": "ok"}, f"GET /health -> {health.status_code} {health.text[:80]}")
+        refresh_baseline(anon)
+        log(f"catalog snapshot products={STATE.get('shop_ids')}")
 
         login_he = get(anon, "/login?lang=he")
         html = soup_of(login_he)
@@ -1096,8 +1078,9 @@ def main() -> int:
             challah is not None and challah.select_one("input[name=variant][value=regular]") and challah.select_one("input[name=variant][value=vegan]"),
             "challah version radios present" if challah else "challah article missing",
         )
-        frozen_ok = all("קפוא" in (home_html.select_one(f"article.loaf#loaf-{pid}").get_text() if home_html.select_one(f"article.loaf#loaf-{pid}") else "") for pid in (23, 17))
-        record("HOM-06", frozen_ok, "products 23 and 17 frozen meta checked")
+        frozen_loaf = home_html.select_one("article.loaf#loaf-23")
+        frozen_ok = frozen_loaf is not None and "קפוא" in frozen_loaf.get_text()
+        record("HOM-06", frozen_ok, "product 23 frozen meta checked")
         p16 = home_html.select_one("article.loaf#loaf-16")
         record("HOM-07", p16 is not None and "קירור" in p16.get_text(), "product 16 chilled meta checked")
         remaining = int(slot.get("remaining") or 0)
@@ -1252,9 +1235,9 @@ def main() -> int:
         bad_street_resp = post(customer, "/checkout", data=bad_street)
         record("CRT-12", "הזינו רחוב ומספר בית" in bad_street_resp.text, f"street banner={banner_error(soup_of(bad_street_resp))}")
         bad_phone = dict(base_checkout)
-        bad_phone["phone"] = "12"
+        bad_phone["phone"] = "+12025550123"
         bad_phone_resp = post(customer, "/checkout", data=bad_phone)
-        record("CRT-13", "הזינו מספר טלפון שאפשר להשיג אתכם בו" in bad_phone_resp.text, f"phone banner={banner_error(soup_of(bad_phone_resp))}")
+        record("CRT-13", "הזינו מספר טלפון ישראלי" in bad_phone_resp.text, f"phone banner={banner_error(soup_of(bad_phone_resp))}")
         bad_email = dict(base_checkout)
         bad_email["email"] = "not-an-email"
         bad_email_resp = post(customer, "/checkout", data=bad_email)
@@ -1583,8 +1566,15 @@ def main() -> int:
         cust_admin = get(cust2, "/admin?lang=he", allow_redirects=False)
         record("ADM-02", cust_admin.status_code == 403 and "נדרשת הרשאת מנהל" in cust_admin.text, f"customer /admin status={cust_admin.status_code}")
         record("SEC-01", cust_admin.status_code == 403, f"customer admin status={cust_admin.status_code}")
+        capacity_before = (STATE.get("slot") or {}).get("capacity")
         anon_cap = post(new_session(), "/admin/capacity", data={"lang": "he", "slot_capacity": "30"})
-        record("SEC-02", redirected_to_login(anon_cap), f"anonymous capacity POST -> {anon_cap.status_code} {anon_cap.headers.get('Location','')}")
+        _, slots_after_anon = load_json(new_session(), "/api/v1/slots?lang=he")
+        capacity_after = slots_after_anon[0]["capacity"] if slots_after_anon else None
+        record(
+            "SEC-02",
+            redirected_to_login(anon_cap) and capacity_after == capacity_before,
+            f"anonymous capacity POST -> {anon_cap.status_code} {anon_cap.headers.get('Location','')}; capacity {capacity_before}->{capacity_after}",
+        )
         origin_bad = customer.post(BASE + "/login", data={"username": "x", "password": "y", "lang": "he", "next": "/"}, headers={"Origin": "https://evil.example"}, timeout=TIMEOUT, allow_redirects=False, verify=False)
         # use a fresh signed-in checkout origin check
         origin_session = new_session()
@@ -1696,149 +1686,6 @@ def main() -> int:
         else:
             for case_id in ("AOR-06", "AOR-07", "AOR-09", "AOR-10"):
                 record(case_id, False, "QA order id was not found in admin orders")
-
-        # Products / capacity
-        products_page = get(admin_session, "/admin/update-content?lang=he")
-        products_html = soup_of(products_page)
-        cap_input = products_html.select_one("input[name=slot_capacity]")
-        record("APR-01", cap_input is not None and cap_input.get("value") == str(STATE["capacity"]), f"capacity field={cap_input.get('value') if cap_input else None} api={STATE['capacity']}")
-        rows = product_rows(products_html)
-        STATE["product_order"] = [row["id"] for row in rows]
-        active_admin_ids = [row["id"] for row in rows if row["active"] == "כן"]
-        shop_ids = STATE["shop_ids"]
-        record("APR-02", active_admin_ids == shop_ids, f"admin active ids={active_admin_ids} shop ids={shop_ids}")
-        record("HOM-04", active_admin_ids == shop_ids, f"shop order matches admin active order={active_admin_ids == shop_ids}")
-        inactive_rows = [row for row in rows if row["active"] == "לא"]
-        record("APR-03", len(inactive_rows) >= 1 and all(row["id"] not in shop_ids for row in inactive_rows), f"inactive admin rows={len(inactive_rows)}")
-        bad_cap = post(admin_session, "/admin/capacity", data={"lang": "he", "slot_capacity": "abc"})
-        record("APR-04", "הזינו מספר שלם של כיכרות למכסה השבועית" in bad_cap.text, f"bad capacity banner={banner_error(soup_of(bad_cap))}")
-        new_cap = int(STATE["capacity"]) + 1
-        changed_cap = post(admin_session, "/admin/capacity", data={"lang": "he", "slot_capacity": str(new_cap)})
-        changed_page = follow(admin_session, changed_cap)
-        slots_after = get(admin_session, "/api/v1/slots?lang=he").json()[0]
-        restored = post(admin_session, "/admin/capacity", data={"lang": "he", "slot_capacity": str(STATE["capacity"])})
-        follow(admin_session, restored)
-        record("APR-05", "המכסה עודכנה" in changed_page.text and slots_after.get("capacity") == new_cap, f"capacity change notice={'המכסה עודכנה' in changed_page.text} api capacity={slots_after.get('capacity')}")
-
-        if len(STATE["product_order"]) >= 2:
-            swapped = STATE["product_order"][:]
-            swapped[0], swapped[1] = swapped[1], swapped[0]
-            payload = [("lang", "he")] + [("product_id", str(pid)) for pid in swapped]
-            moved = post(admin_session, "/admin/products/order", data=payload)
-            moved_page = follow(admin_session, moved)
-            restore_payload = [("lang", "he")] + [("product_id", str(pid)) for pid in STATE["product_order"]]
-            post(admin_session, "/admin/products/order", data=restore_payload)
-            record("APR-06", "סדר החנות נשמר" in moved_page.text or moved.status_code in (302, 303), f"reorder status={moved.status_code} notice={'סדר החנות נשמר' in moved_page.text}")
-        else:
-            record("APR-06", False, "Not enough products to reorder")
-
-        new_page = get(admin_session, "/admin/products/new?lang=he")
-        record("APR-08", "מוצר חדש" in new_page.text and ("product-pictures" in new_page.text or "Drive" in new_page.text or "תמונה" in new_page.text), f"new product page status={new_page.status_code}")
-        created = post(
-            admin_session,
-            "/admin/products",
-            data={
-                "lang": "he",
-                "name_en": "QA scrape loaf",
-                "name_he": "כיכר בדיקת סקרייפ",
-                "description_en": "qa",
-                "description_he": "בדיקה",
-                "ingredients_en": "",
-                "ingredients_he": "",
-                "price": "12",
-                "image_url": "",
-                "delivery_limit": "",
-                "counts_toward_capacity": "1",
-            },
-        )
-        created_page = follow(admin_session, created)
-        match = re.search(r"/admin/products/(\d+)", created.headers.get("Location", "") + created_page.url)
-        if match:
-            STATE["qa_product_id"] = int(match.group(1))
-        record("APR-09", created.status_code in (302, 303) and "נשמר" in created_page.text, f"create product location={created.headers.get('Location','')} id={STATE.get('qa_product_id')}")
-        shop_after_inactive = get(cust2, "/?lang=he")
-        qa_loaf = f"loaf-{STATE.get('qa_product_id')}"
-        record("APR-10", STATE.get("qa_product_id") and qa_loaf not in shop_after_inactive.text, f"inactive QA product on shop={qa_loaf in shop_after_inactive.text}")
-        if STATE.get("qa_product_id"):
-            activate = post(
-                admin_session,
-                f"/admin/products/{STATE['qa_product_id']}",
-                data={
-                    "lang": "he",
-                    "name_en": "QA scrape loaf",
-                    "name_he": "כיכר בדיקת סקרייפ",
-                    "description_en": "qa",
-                    "description_he": "בדיקה",
-                    "ingredients_en": "",
-                    "ingredients_he": "",
-                    "price": "12",
-                    "image_url": "",
-                    "delivery_limit": "",
-                    "counts_toward_capacity": "1",
-                    "is_active": "1",
-                },
-            )
-            follow(admin_session, activate)
-            shop_active = get(cust2, "/?lang=he")
-            qa_loaf_active = f"loaf-{STATE['qa_product_id']}"
-            record("APR-11", qa_loaf_active in shop_active.text, f"active QA product on shop={qa_loaf_active in shop_active.text}")
-            his07_user = new_session()
-            login(his07_user, qa_delivery_user, qa_password_new, "/")
-            clear_cart(his07_user)
-            cookie_id = side_product_id()
-            cart_add(his07_user, cookie_id, 1)
-            cart_add(his07_user, STATE["qa_product_id"], 1)
-            his07_data = checkout_payload(
-                his07_user,
-                fulfillment="pickup",
-                pickup_point="mevaseret-harotem",
-                payment_method="bit",
-                notes="qa_scrape_his07",
-            )
-            his07_data[f"qty_{cookie_id}"] = "1"
-            his07_data[f"qty_{STATE['qa_product_id']}"] = "1"
-            his07_placed = post(his07_user, "/checkout", data=his07_data)
-            his07_loc = his07_placed.headers.get("Location", "")
-            his07_page = follow(his07_user, his07_placed) if his07_placed.status_code in (302, 303) else his07_placed
-            his07_match = re.search(r"BAKE-\d{8}-\d{3}", his07_loc + his07_page.text)
-            STATE["qa_his07_order_number"] = his07_match.group(0) if his07_match else None
-            STATE["qa_his07_order_id"] = find_order_id(admin_session, STATE.get("qa_his07_order_number"))
-            # deactivate again
-            post(
-                admin_session,
-                f"/admin/products/{STATE['qa_product_id']}",
-                data={
-                    "lang": "he",
-                    "name_en": "QA scrape loaf",
-                    "name_he": "כיכר בדיקת סקרייפ",
-                    "price": "12",
-                    "counts_toward_capacity": "1",
-                },
-            )
-            if STATE.get("qa_his07_order_id"):
-                cancel_order(admin_session, STATE["qa_his07_order_id"], notes="qa_scrape_his07 cancelled")
-        else:
-            record("APR-11", False, "QA product was not created")
-        empty_name = post(admin_session, "/admin/products", data={"lang": "he", "name_en": "", "name_he": "", "price": "10"})
-        record("APR-12", "הזינו שם מוצר בעברית או באנגלית" in empty_name.text, f"empty name banner={banner_error(soup_of(empty_name))}")
-        bad_price = post(admin_session, "/admin/products", data={"lang": "he", "name_en": "x", "name_he": "x", "price": "abc"})
-        record("APR-13", "הזינו מחיר תקין" in bad_price.text, f"bad price banner={banner_error(soup_of(bad_price))}")
-        bad_limit = post(admin_session, "/admin/products", data={"lang": "he", "name_en": "x", "name_he": "x", "price": "10", "delivery_limit": "abc"})
-        record("APR-14", "כמות המרבית" in bad_limit.text or "מספר שלם" in bad_limit.text, f"bad limit banner={banner_error(soup_of(bad_limit))}")
-        edit4 = get(admin_session, "/admin/products/4?lang=he")
-        record("APR-15", edit4.status_code == 200 and "מחיר" in edit4.text, f"product 4 edit status={edit4.status_code}")
-        pics = get(admin_session, "/admin/product-pictures?lang=he")
-        pics_ok = False
-        try:
-            body = pics.json()
-            pics_ok = "files" in body and "folder_url" in body
-        except Exception:
-            body = pics.text[:80]
-        record("APR-17", pics.status_code == 200 and pics_ok, f"pictures status={pics.status_code}")
-        pics_anon = get(new_session(), "/admin/product-pictures?lang=he", allow_redirects=False)
-        record("APR-18", redirected_to_login(pics_anon) or pics_anon.status_code in (401, 403), f"anonymous pictures status={pics_anon.status_code} location={pics_anon.headers.get('Location','')}")
-        upload = post(admin_session, "/admin/product-pictures/upload", data={"lang": "he"})
-        record("APR-19", upload.status_code >= 400 or "error" in upload.text.lower() or "לא" in upload.text, f"upload without file status={upload.status_code} body={upload.text[:80]}")
 
         # Users
         users_page = get(admin_session, "/admin/change-password?lang=he")
@@ -2119,23 +1966,6 @@ def main() -> int:
             record("HIS-06", False, "QA order id missing")
             record("HIS-08", None, "QA order missing")
 
-        if STATE.get("qa_his07_order_number"):
-            his07_user = new_session()
-            login(his07_user, qa_delivery_user, qa_password_new, "/orders")
-            clear_cart(his07_user)
-            his07_reorder = post(his07_user, f"/orders/{STATE['qa_his07_order_number']}/reorder", data={"lang": "he"})
-            his07_loc = his07_reorder.headers.get("Location", "")
-            his07_cart = follow(his07_user, his07_reorder) if his07_reorder.status_code in (302, 303) else his07_reorder
-            skipped = "skipped=1" in his07_loc and "חלק מהפריטים מההזמנה הזו כבר לא זמינים." in his07_cart.text
-            record(
-                "HIS-07",
-                his07_reorder.status_code in (302, 303) and skipped,
-                f"reorder location={his07_loc} skipped banner={'חלק מהפריטים מההזמנה הזו כבר לא זמינים.' in his07_cart.text}",
-            )
-            clear_cart(his07_user)
-        else:
-            record("HIS-07", False, "QA HIS-07 order was not placed while the QA product was active")
-
         # empty cart cases after customer cart emptied
         empty_cust = new_session()
         login(empty_cust, creds["customer_user"], creds["customer_password"], "/cart")
@@ -2168,19 +1998,11 @@ def main() -> int:
         # Playwright JS cases
         run_playwright_cases(creds["customer_user"], creds["customer_password"], creds["admin_user"], creds["admin_password"])
 
-        # Delete QA product and users
-        if STATE.get("qa_product_id"):
-            deleted = post(admin_session, f"/admin/products/{STATE['qa_product_id']}/delete", data={"lang": "he"})
-            deleted_page = follow(admin_session, deleted)
-            record("APR-16", "המוצר הוסר מהתפריט" in deleted_page.text or deleted.status_code in (302, 303), f"delete QA product status={deleted.status_code}")
-            STATE["qa_product_id"] = None
-        else:
-            record("APR-16", False, "QA product id missing")
         users_html = soup_of(get(admin_session, "/admin/change-password?lang=he"))
         deleted_any = False
         gone_ok = True
         for card in admin_user_cards(users_html):
-            if card["username"] in STATE.get("qa_users", []) or str(card["username"]).startswith("qa_scrape_") or card["username"] == qa_hebrew_user:
+            if card["username"] in STATE.get("qa_users", []) or str(card["username"]).startswith("qa_scrape_") or str(card["username"]).startswith("בודק_קיואי"):
                 if card["id"]:
                     post(admin_session, f"/admin/users/{card['id']}/delete", data={"lang": "he"})
                     deleted_any = True

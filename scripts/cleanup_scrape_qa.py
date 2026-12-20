@@ -123,7 +123,7 @@ def main() -> None:
         delete_form = article.select_one("form[action*='/delete']")
         if not delete_form:
             continue
-        if username.startswith("qa_scrape_") or username == "בודק_קיואי":
+        if username.startswith("qa_scrape_") or username.startswith("בודק_קיואי"):
             action = delete_form.get("action")
             deleted = session.post(
                 BASE + action,

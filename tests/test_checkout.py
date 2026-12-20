@@ -954,7 +954,7 @@ def main() -> None:
                 "delivery_date": day,
                 "qty_" + str(cookie["id"]): "1",
                 "full_name": "Anon Buyer",
-                "phone": "0501010101",
+                "phone": "0502010101",
                 "email": "anon@example.com",
                 "fulfillment": "delivery",
                 "delivery_city": "har-adar",

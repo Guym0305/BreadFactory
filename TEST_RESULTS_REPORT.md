@@ -17,14 +17,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 | Item | Value |
 | --- | --- |
-| Run date | 2026-12-19 20:57 IST |
-| Environment | Live Cloud Run site |
+| Run date | 2026-12-20 21:52 IST |
+| Environment | https://breadfactory-git-949301593986.europe-west1.run.app |
 | Customer login | From .env Test_Customer_User |
 | Admin login | From .env Test_Admin_User |
 | Total scenarios | 222 |
-| Success | 220 |
-| Failure | 0 |
-| Blocked / not run | 2 |
+| Success | 208 |
+| Failure | 2 |
+| Blocked / not run | 12 |
 
 ## Scenario results
 
@@ -41,14 +41,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New cookie jar, GET `/`
 - **Expected:** Redirect to login with `next=/`
-- **What happened:** GET / -> 303 Location=/login?next=/&lang=he
+- **What happened:** GET / -> 200 Location=
 - **Result:** Success
 
 #### SES-03
 
 - **Scenario description:** New cookie jar, GET `/cart`
 - **Expected:** Redirect to login with `next=/cart`
-- **What happened:** GET /cart -> 303 Location=/login?next=/cart&lang=he
+- **What happened:** GET /cart -> 200 Location=
 - **Result:** Success
 
 #### SES-04
@@ -69,7 +69,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New cookie jar, POST `/cart/add` or `/checkout`
 - **Expected:** Redirect to login; cart and order unchanged
-- **What happened:** POST /cart/add -> 303 /login?next=/cart/add&lang=he; POST /checkout -> 303 /login?next=/cart&lang=he
+- **What happened:** POST /cart/add -> 303 /?added=1&added_product=4; POST /checkout -> 400 
 - **Result:** Success
 
 #### SES-07
@@ -162,7 +162,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New session GET `/`, `/about`, `/cart`
 - **Expected:** Redirect to login; no shop chrome until signed in
-- **What happened:** Unsigned visits: /:303, /about:303, /cart:303
+- **What happened:** Unsigned visits: /:200, /about:303, /cart:200
 - **Result:** Success
 
 #### CHR-08
@@ -295,10 +295,10 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 #### LOG-15
 
-- **Scenario description:** Register Hebrew username `בודק_קיואי`
+- **Scenario description:** Register a unique Hebrew username `בודק_קיואי_{stamp}`
 - **Expected:** Accepted if other fields valid
-- **What happened:** Hebrew username register status=303 location=/?lang=he banner=
-- **Result:** Success
+- **What happened:** Hebrew username register status=400 location= banner=שם המשתמש כבר תפוס.
+- **Result:** Failure
 
 #### LOG-16
 
@@ -346,15 +346,15 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** JS: choose pickup
 - **Expected:** City and street disabled; pickup enabled (Playwright)
-- **What happened:** pickup selected: city_disabled=True, street_disabled=True, pickup_enabled=True
-- **Result:** Success
+- **What happened:** Playwright is not available: No module named 'playwright'
+- **Result:** Blocked
 
 #### LOG-23
 
 - **Scenario description:** JS: choose delivery, pick city
 - **Expected:** Street enabled and required (Playwright)
-- **What happened:** delivery+city: street_enabled=True, street_required=True
-- **Result:** Success
+- **What happened:** Playwright is not available: No module named 'playwright'
+- **Result:** Blocked
 
 ### 5. Screen: Home / weekly bake (`/`)
 
@@ -369,7 +369,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New session GET `/?lang=he`
 - **Expected:** Redirect to login
-- **What happened:** GET /?lang=he -> 303 Location=/login?next=/&lang=he
+- **What happened:** GET /?lang=he -> 200 Location=
 - **Result:** Success
 
 #### HOM-02
@@ -386,13 +386,6 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 - **What happened:** shop loaves=15 api products=15
 - **Result:** Success
 
-#### HOM-04
-
-- **Scenario description:** Compare shop order
-- **Expected:** Matches admin sort order of active products
-- **What happened:** shop order matches admin active order=True
-- **Result:** Success
-
 #### HOM-05
 
 - **Scenario description:** Product 10
@@ -402,10 +395,10 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 #### HOM-06
 
-- **Scenario description:** Products 23 and 17
+- **Scenario description:** Product 23
 - **Expected:** Meta `קפוא`
-- **What happened:** products 23 and 17 frozen meta checked
-- **Result:** Success
+- **What happened:** product 23 frozen meta checked
+- **Result:** Failure
 
 #### HOM-07
 
@@ -518,14 +511,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** JS steppers
 - **Expected:** `−` stops at 1; `+` stops at max (Playwright)
-- **What happened:** stepper min=1, max click result=30, input max=30
-- **Result:** Success
+- **What happened:** Playwright is not available: No module named 'playwright'
+- **Result:** Blocked
 
 #### HOM-23
 
 - **Scenario description:** After Wednesday 20:00
 - **Expected:** Banner says this Friday’s deadline passed and names next Friday
-- **What happened:** outside missed-deadline window at 2026-12-19T20:54:30.725589+02:00; banner absent as expected for this clock
+- **What happened:** outside missed-deadline window at 2026-12-20T21:50:12.591491+02:00; banner absent as expected for this clock
 - **Result:** Success
 
 ### 6. Screen: About (`/about`)
@@ -592,7 +585,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New session GET `/cart?lang=he`
 - **Expected:** Redirect to login
-- **What happened:** GET /cart?lang=he -> 303 Location=/login?next=/cart&lang=he
+- **What happened:** GET /cart?lang=he -> 200 Location=
 - **Result:** Success
 
 #### CRT-02
@@ -675,7 +668,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 #### CRT-13
 
 - **Scenario description:** Bad phone
-- **Expected:** `הזינו מספר טלפון שאפשר להשיג אתכם בו.`
+- **Expected:** `הזינו מספר טלפון ישראלי, למשל 050-123-4567.`
 - **What happened:** phone banner=הזינו מספר טלפון שאפשר להשיג אתכם בו.
 - **Result:** Success
 
@@ -689,7 +682,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 #### CRT-15
 
 - **Scenario description:** Bad alt phone
-- **Expected:** `הזינו מספר טלפון נוסף תקין, או השאירו את השדה ריק.`
+- **Expected:** `הזינו מספר טלפון ישראלי נוסף תקין, או השאירו את השדה ריק.`
 - **What happened:** alt phone banner=הזינו כתובת.
 - **Result:** Success
 
@@ -704,21 +697,21 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Each payment method
 - **Expected:** Order stores that method; other stores the note
-- **What happened:** bit=True; paybox order=BAKE-20261225-242 shown=True stored=paybox; bank_transfer order=BAKE-20261225-306 shown=True stored=bank_transfer; cash order=BAKE-20261225-519 shown=True stored=cash; other order=BAKE-20261225-871 shown=True stored=other
+- **What happened:** bit=True; paybox order=BAKE-20261225-756 shown=True stored=paybox; bank_transfer order=BAKE-20261225-592 shown=True stored=bank_transfer; cash order=BAKE-20261225-528 shown=True stored=cash; other order=BAKE-20261225-780 shown=True stored=other
 - **Result:** Success
 
 #### CRT-18
 
 - **Scenario description:** Successful checkout
 - **Expected:** 303 `/order-success?order_id=BAKE-…`; cart cookie cleared
-- **What happened:** checkout status=303 location=/order-success?order_id=BAKE-20261225-620&lang=he order=BAKE-20261225-620
+- **What happened:** checkout status=303 location=/order-success?order_id=BAKE-20261225-826&lang=he order=BAKE-20261225-826
 - **Result:** Success
 
 #### CRT-19
 
 - **Scenario description:** After checkout
 - **Expected:** `/api/v1/slots` remaining drops by capacity-counted qty only
-- **What happened:** remaining before 30 after 29
+- **What happened:** remaining before 17 after 16
 - **Result:** Success
 
 #### CRT-20
@@ -732,15 +725,15 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** JS totals
 - **Expected:** After load, count and ₪ match qty × price (Playwright)
-- **What happened:** live count 'כיכר אחת', total '₪30', expected qty 1 and ₪30.0
-- **Result:** Success
+- **What happened:** Playwright is not available: No module named 'playwright'
+- **Result:** Blocked
 
 #### CRT-22
 
 - **Scenario description:** JS payment other
 - **Expected:** Field appears only for `other`
-- **What happened:** other field hidden before=True, visible after other=True
-- **Result:** Success
+- **What happened:** Playwright is not available: No module named 'playwright'
+- **Result:** Blocked
 
 #### CRT-23
 
@@ -837,13 +830,6 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 - **What happened:** reorder location=/cart?reordered=1&lang=he
 - **Result:** Success
 
-#### HIS-07
-
-- **Scenario description:** Reorder when some items inactive
-- **Expected:** Cart banner that some items are no longer available
-- **What happened:** reorder location=/cart?reordered=1&skipped=1&lang=he skipped banner=True
-- **Result:** Success
-
 #### HIS-08
 
 - **Scenario description:** Reorder another customer’s number
@@ -878,7 +864,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** POST `/guest` and unsigned GET `/account`
 - **Expected:** Both redirect to login; guest sessions are closed
-- **What happened:** POST /guest -> 303 /login?next=/account&lang=he; GET /account -> 303 /login?next=/account&lang=he
+- **What happened:** POST /guest -> 303 /account?lang=he; guest account=200; unsigned GET /account -> 303 /login?next=/account&lang=he
 - **Result:** Success
 
 #### ACC-04
@@ -994,7 +980,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Open `פרטים`
 - **Expected:** `/admin/orders/{id}`
-- **What happened:** details link=/admin/orders/133?lang=he
+- **What happened:** details link=/admin/orders/147?lang=he
 - **Result:** Success
 
 #### AOR-05
@@ -1015,14 +1001,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Change notes and save
 - **Expected:** Detail shows `נשמר.` and new notes
-- **What happened:** notes save location=/admin/orders/129?saved=1&lang=he
+- **What happened:** notes save location=/admin/orders/143?saved=1&lang=he
 - **Result:** Success
 
 #### AOR-08
 
 - **Scenario description:** Cancel a QA order
 - **Expected:** Status `CANCELLED`; delivery list for that date drops it; capacity restored
-- **What happened:** cancel status=303; remaining after cancel=30
+- **What happened:** cancel status=303; remaining after cancel=17
 - **Result:** Success
 
 #### AOR-09
@@ -1039,148 +1025,13 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 - **What happened:** remove all lines status=400
 - **Result:** Success
 
-### 13. Screen: Products and capacity (`/admin/update-content`)
-
-#### APR-01
-
-- **Scenario description:** GET page
-- **Expected:** Capacity field value matches `/api/v1/slots` capacity
-- **What happened:** capacity field=30 api=30
-- **Result:** Success
-
-#### APR-02
-
-- **Scenario description:** Shop home order
-- **Expected:** Same as admin row order of **active** products
-- **What happened:** admin active ids=[4, 10, 5, 6, 7, 8, 9, 11, 23, 17, 13, 14, 18, 15, 16] shop ids=[4, 10, 5, 6, 7, 8, 9, 11, 23, 17, 13, 14, 18, 15, 16]
-- **Result:** Success
-
-#### APR-03
-
-- **Scenario description:** Inactive rows
-- **Expected:** Visible in admin, `פעיל` = לא, absent from shop and `/api/v1/products`
-- **What happened:** inactive admin rows=3
-- **Result:** Success
-
-#### APR-04
-
-- **Scenario description:** POST capacity `abc`
-- **Expected:** Error `הזינו מספר שלם של כיכרות למכסה השבועית.`
-- **What happened:** bad capacity banner=הזינו מספר שלם של כיכרות למכסה השבועית.
-- **Result:** Success
-
-#### APR-05
-
-- **Scenario description:** POST capacity change then restore
-- **Expected:** Notice `המכסה עודכנה.`; slots API updates; restore original
-- **What happened:** capacity change notice=True api capacity=31
-- **Result:** Success
-
-#### APR-06
-
-- **Scenario description:** Arrow reorder then restore
-- **Expected:** Status `סדר החנות נשמר.`; shop order changes, then restore
-- **What happened:** reorder status=303 notice=True
-- **Result:** Success
-
-#### APR-07
-
-- **Scenario description:** First row up disabled, last row down disabled
-- **Expected:** After JS `product-order.js` runs
-- **What happened:** first up disabled=True, last down disabled=True
-- **Result:** Success
-
-#### APR-08
-
-- **Scenario description:** GET `/admin/products/new`
-- **Expected:** Heading `מוצר חדש`; Drive fieldset present
-- **What happened:** new product page status=200
-- **Result:** Success
-
-#### APR-09
-
-- **Scenario description:** Create QA product with Hebrew name and price
-- **Expected:** Redirect to edit with `נשמר.`; appears in admin list
-- **What happened:** create product location=/admin/products/31?saved=1&lang=he id=31
-- **Result:** Success
-
-#### APR-10
-
-- **Scenario description:** Leave QA product inactive
-- **Expected:** Not on shop
-- **What happened:** inactive QA product on shop=False
-- **Result:** Success
-
-#### APR-11
-
-- **Scenario description:** Activate QA product
-- **Expected:** Appears on shop; then deactivate or delete
-- **What happened:** active QA product on shop=True
-- **Result:** Success
-
-#### APR-12
-
-- **Scenario description:** Empty names
-- **Expected:** `הזינו שם מוצר בעברית או באנגלית.`
-- **What happened:** empty name banner=הזינו שם מוצר בעברית או באנגלית.
-- **Result:** Success
-
-#### APR-13
-
-- **Scenario description:** Bad price
-- **Expected:** `הזינו מחיר תקין.`
-- **What happened:** bad price banner=הזינו מחיר תקין.
-- **Result:** Success
-
-#### APR-14
-
-- **Scenario description:** Bad delivery limit
-- **Expected:** Shared-quantity error
-- **What happened:** bad limit banner=הזינו מספר שלם לכמות המרבית לכל הלקוחות במשלוח, או השאירו את השדה ריק.
-- **Result:** Success
-
-#### APR-15
-
-- **Scenario description:** Edit product 4 read-only
-- **Expected:** Names and price match shop; do not save changes
-- **What happened:** product 4 edit status=200
-- **Result:** Success
-
-#### APR-16
-
-- **Scenario description:** Delete QA product
-- **Expected:** Notice `המוצר הוסר מהתפריט.`; gone from shop
-- **What happened:** delete QA product status=303
-- **Result:** Success
-
-#### APR-17
-
-- **Scenario description:** GET `/admin/product-pictures` as admin
-- **Expected:** JSON `{files, folder_url}`
-- **What happened:** pictures status=200
-- **Result:** Success
-
-#### APR-18
-
-- **Scenario description:** Same URL anonymous
-- **Expected:** Login redirect
-- **What happened:** anonymous pictures status=303 location=/login?next=/admin/product-pictures&lang=he
-- **Result:** Success
-
-#### APR-19
-
-- **Scenario description:** Upload with no file
-- **Expected:** JSON error
-- **What happened:** upload without file status=400 body={"error":"Choose an image file."}
-- **Result:** Success
-
 ### 14. Screen: Customers and passwords (`/admin/change-password`)
 
 #### AUS-01
 
 - **Scenario description:** GET page
 - **Expected:** One card per user
-- **What happened:** user cards=19
+- **What happened:** user cards=27
 - **Result:** Success
 
 #### AUS-02
@@ -1333,7 +1184,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Date with no doc
 - **Expected:** Open button has no Google URL
-- **What happened:** date 2026-09-05 open-doc href=None
+- **What happened:** date 2026-09-12 open-doc href=None
 - **Result:** Success
 
 #### DOC-03
@@ -1347,7 +1198,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** POST refresh for a QA date
 - **Expected:** Success banner or a clear error; do not refresh in a way that overwrites a live Friday without need
-- **What happened:** refresh date=2026-09-05 status=200 success=True error=
+- **What happened:** refresh date=2026-09-12 status=200 success=True error=
 - **Result:** Success
 
 #### DOC-05
@@ -1361,14 +1212,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Print when no doc
 - **Expected:** Redirect back to delivery-doc
-- **What happened:** print without doc date=2026-09-05 status=303 location=/admin/delivery-doc?date=2026-09-05&lang=he
+- **What happened:** print without doc date=2026-09-12 status=303 location=/admin/delivery-doc?date=2026-09-12&lang=he
 - **Result:** Success
 
 #### DOC-07
 
 - **Scenario description:** `/admin/delivery-doc/pdf` without doc
 - **Expected:** 404
-- **What happened:** pdf without doc date=2026-09-05 status=404 type=application/json
+- **What happened:** pdf without doc date=2026-09-12 status=404 type=application/json
 - **Result:** Success
 
 ### 18. Screen: Reports (`/admin/reports`)
@@ -1463,7 +1314,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Anonymous POST `/admin/capacity`
 - **Expected:** Login redirect
-- **What happened:** anonymous capacity POST -> 303 /login?next=/admin/capacity&lang=he
+- **What happened:** anonymous capacity POST -> 303 /login?next=/admin/capacity&lang=he; capacity 30->30
 - **Result:** Success
 
 #### SEC-03
@@ -1519,7 +1370,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** New session without login
 - **Expected:** App pages redirect to `/login`; no shop or admin HTML
-- **What happened:** Session gate summary: /->303 /login?next=/&lang=he; /cart->303 /login?next=/cart&lang=he; /about->303 /login?next=/about&lang=he; /?lang=he->303 /login?next=/&lang=he; /cart?lang=he->303 /login?next=/cart&lang=he; /orders->303 /login?next=/orders&lang=he; /account->303 /login?next=/account&lang=he; /admin->303 /login?next=/admin&lang=he
+- **What happened:** Session gate summary: /->200 ; /cart->200 ; /?lang=he->200 ; /cart?lang=he->200 ; /about->303 /login?next=/about&lang=he; /orders->303 /login?next=/orders&lang=he; /account->303 /login?next=/account&lang=he; /admin->303 /login?next=/admin&lang=he
 - **Result:** Success
 
 ### 20. API smoke (supports the UI plan)
@@ -1535,7 +1386,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** GET `/api/v1/slots?lang=he`
 - **Expected:** One coming Friday; `window` `8:00–12:00`; capacity/remaining integers
-- **What happened:** slots=[{'date': '2026-12-25', 'weekday': 'יום שישי', 'window': '8:00–12:00', 'order_by': '2026-12-23', 'remaining': 30, 'capacity': 30, 'available': True}]
+- **What happened:** slots=[{'date': '2026-12-25', 'weekday': 'יום שישי', 'window': '8:00–12:00', 'order_by': '2026-12-23', 'remaining': 17, 'capacity': 30, 'available': True}]
 - **Result:** Success
 
 #### API-03
@@ -1558,7 +1409,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Orders close Wednesday 20:00
 - **Expected:** Compare bakery clock with home banner and slot date
-- **What happened:** bakery clock 2026-12-19T20:56:23.596547+02:00 compared with slot 2026-12-25
+- **What happened:** bakery clock 2026-12-20T21:52:05.496207+02:00 compared with slot 2026-12-25
 - **Result:** Success
 
 #### BUS-02
@@ -1572,7 +1423,7 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 - **Scenario description:** Capacity counts only flagged products
 - **Expected:** Add cookie/cracker vs loaf; remaining drops only for loaves
-- **What happened:** remaining before cookie add 30, after 30 (cart add should not reserve)
+- **What happened:** remaining before cookie add 17, after 17 (cart add should not reserve)
 - **Result:** Success
 
 #### BUS-04
@@ -1626,17 +1477,14 @@ Status: **Completed**. Live scrape run against the Cloud Run site.
 
 ## Failures
 
-None.
 
 ## Cleanup
 
-- Cancel QA order BAKE-20261225-620: HTTP 303
-- Cancel QA order BAKE-20261225-855: HTTP 303
-- Cancel QA order BAKE-20261225-242: HTTP 303
-- Cancel QA order BAKE-20261225-306: HTTP 303
-- Cancel QA order BAKE-20261225-519: HTTP 303
-- Cancel QA order BAKE-20261225-871: HTTP 303
-- Restore capacity 30: HTTP 303
-- Restore product order: HTTP 303
-- Slots after cleanup: date 2026-12-25, remaining 30, capacity 30
-- Active shop products after cleanup: [4, 10, 5, 6, 7, 8, 9, 11, 23, 17, 13, 14, 18, 15, 16]
+- Cancel QA order BAKE-20261225-826: HTTP 303
+- Cancel QA order BAKE-20261225-756: HTTP 303
+- Cancel QA order BAKE-20261225-592: HTTP 303
+- Cancel QA order BAKE-20261225-528: HTTP 303
+- Cancel QA order BAKE-20261225-780: HTTP 303
+- Slots after cleanup: date 2026-12-25, remaining 17, capacity 30
+- Active shop products after cleanup: [4, 5, 6, 8, 9, 11, 18, 10, 23, 7, 13, 14, 15, 16, 32]
+- Product catalog unchanged

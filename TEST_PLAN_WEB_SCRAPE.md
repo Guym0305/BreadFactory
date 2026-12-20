@@ -96,8 +96,8 @@ This Cloud Run URL is a live bakery with real orders. Mutating cases must:
 
 - Use unique usernames, phones, and emails prefixed `qa_scrape_`.
 - Place at most one small paid-status order, then cancel it in admin.
-- Never delete real customers, never change the weekly capacity except in a dedicated restore step, never reorder the live catalog unless the original order is saved and restored.
-- Prefer read-only checks on production. Run destructive admin edits only against a `qa_scrape_` product created for the run.
+- Never delete real customers, never change the weekly capacity, never reorder the live catalog, and never create, edit, or delete products.
+- Prefer read-only checks on production. Product-table write cases are not part of the scrape run.
 
 Use only the customer and admin accounts the operator supplies for this run. Do not use default credentials, dummy-account guesses, or passwords from README / `.env.example`. Do not reset real customer passwords.
 
@@ -149,12 +149,11 @@ Re-read `/api/v1/slots?lang=he` at the start of the run. Delivery date, remainin
 | 7 | 9 | לחם רֻתָּה עם אגוזי מלך | ₪30 | | 30 |
 | 8 | 11 | לחם חלב יפני | ₪42 | does not count toward capacity | 99 |
 | 9 | 23 | תחתיות פיצה | ₪30 | קפוא | 30 |
-| 10 | 17 | מאפה בסגנון חאצפורי - 100% מחמצת | ₪40 | קפוא | 30 |
-| 11 | 13 | קרקר מ100% כוסמין מלא בתוספת תבלינים | ₪33 | does not count toward capacity | 99 |
-| 12 | 14 | קרקר מ100% כוסמת וטף בתוספת תבלינים | ₪36 | does not count toward capacity | 99 |
-| 13 | 18 | לחם מחמצת דגנים עם קינואה | ₪30 | | 30 |
-| 14 | 15 | עוגיית שוקולד צ׳יפס ענקית | ₪16 | does not count toward capacity | 99 |
-| 15 | 16 | פס עוגת גזר עם קרם גבינה ופקאן | ₪50 | קירור; does not count toward capacity | 99 |
+| 10 | 13 | קרקר מ100% כוסמין מלא בתוספת תבלינים | ₪33 | does not count toward capacity | 99 |
+| 11 | 14 | קרקר מ100% כוסמת וטף בתוספת תבלינים | ₪36 | does not count toward capacity | 99 |
+| 12 | 18 | לחם מחמצת דגנים עם קינואה | ₪30 | | 30 |
+| 13 | 15 | עוגיית שוקולד צ׳יפס ענקית | ₪16 | does not count toward capacity | 99 |
+| 14 | 16 | פס עוגת גזר עם קרם גבינה ופקאן | ₪50 | קירור; does not count toward capacity | 99 |
 
 English home showed product 18 still named `לחם מחמצת דגנים עם קינואה`. Record that as a language defect if it is still true.
 
@@ -257,7 +256,7 @@ There is no guest-login button on the live login page. Test runs do not use gues
 | LOG-12 | Register pickup, no point | Error `בחרו נקודת איסוף.` |
 | LOG-13 | Register password `123` | Error `סיסמה צריכה לפחות 6 תווים.` |
 | LOG-14 | Register username `ab` | Error `שם משתמש: 3–40 אותיות (כולל עברית), ספרות או קו תחתון.` |
-| LOG-15 | Register Hebrew username `בודק_קיואי` | Accepted if other fields valid |
+| LOG-15 | Register a unique Hebrew username `בודק_קיואי_{stamp}` | Accepted if other fields valid |
 | LOG-16 | Duplicate username / phone / email | Matching taken-message |
 | LOG-17 | Successful delivery registration | Signed in; address stored as `משלוח · {town}, {street}` |
 | LOG-18 | Successful pickup registration | Address stored as `איסוף עצמי · {point}` |
@@ -295,9 +294,8 @@ Sold-out products show `נגמר המלאי` and no add form.
 | HOM-01b | New session GET `/?lang=he` | Redirect to login |
 | HOM-02 | Read banner | Mentions the open Friday from `/api/v1/slots` |
 | HOM-03 | Count `article.loaf` | Equals active products from `/api/v1/products` |
-| HOM-04 | Compare shop order | Matches admin sort order of active products |
 | HOM-05 | Product 10 | Version fieldset `גרסה` with רגילה / טבעונית |
-| HOM-06 | Products 23 and 17 | Meta `קפוא` |
+| HOM-06 | Product 23 | Meta `קפוא` |
 | HOM-07 | Product 16 | Meta `קירור` |
 | HOM-08 | Capacity products | `input[name=quantity][max]` equals remaining bake (30 at scan) |
 | HOM-09 | Non-capacity products 11, 13, 14, 15, 16 | qty max 99 |
@@ -376,9 +374,9 @@ Anonymous filled cart also shows `יש חשבון? התחברו`.
 | CRT-10 | Payment other, empty note | `הזינו איך תשלמו.` |
 | CRT-11 | No fulfillment | `בחרו משלוח או איסוף עצמי.` |
 | CRT-12 | Delivery, street without number | `הזינו רחוב ומספר בית.` |
-| CRT-13 | Bad phone | `הזינו מספר טלפון שאפשר להשיג אתכם בו.` |
+| CRT-13 | Non-Israeli phone | `הזינו מספר טלפון ישראלי, למשל 050-123-4567.` |
 | CRT-14 | Bad email | `הזינו כתובת דוא״ל תקינה.` |
-| CRT-15 | Bad alt phone | `הזינו מספר טלפון נוסף תקין, או השאירו את השדה ריק.` |
+| CRT-15 | Bad alt phone | `הזינו מספר טלפון ישראלי נוסף תקין, או השאירו את השדה ריק.` |
 | CRT-16 | Pickup checkout | `alt_phone` ignored; address is pickup point |
 | CRT-17 | Each payment method | Order stores that method; other stores the note |
 | CRT-18 | Successful checkout | 303 `/order-success?order_id=BAKE-…`; cart cookie cleared |
@@ -419,7 +417,6 @@ Requires a customer session.
 | HIS-04 | Progress before Friday 12:00 | `התקבל ובטיפול` |
 | HIS-05 | Cancelled order | Progress `בוטל` |
 | HIS-06 | POST reorder | Redirect `/cart?reordered=1`; items back in cart |
-| HIS-07 | Reorder when some items inactive | Cart banner that some items are no longer available |
 | HIS-08 | Reorder another customer’s number | 404 |
 | HIS-09 | Admin GET `/orders` | Redirect `/admin` |
 
@@ -507,57 +504,7 @@ Use only the QA order for AOR-07–AOR-10. Restore original values if a real ord
 
 ---
 
-## 13. Screen: Products and capacity (`/admin/update-content`)
-
-Options:
-
-- Capacity form `#capacity` → POST `/admin/capacity`, field `slot_capacity`, button `שמירת המכסה`
-- Help text: reserved count vs capacity; only products with general capacity = yes
-- Link `מוצר חדש`
-- Table `#product-order` with drag grip, up, down
-- Columns: order, name, price, delivery qty, general capacity, frozen, chilled, active, edit, delete
-- Delete confirm text `למחוק את המוצר? הוא יוסר מהתפריט.`
-
-At scan: capacity 30, reserved 0, 18 product rows.
-
-| ID | Action | Expected |
-| --- | --- | --- |
-| APR-01 | GET page | Capacity field value matches `/api/v1/slots` capacity |
-| APR-02 | Shop home order | Same as admin row order of **active** products |
-| APR-03 | Inactive rows | Visible in admin, `פעיל` = לא, absent from shop and `/api/v1/products` |
-| APR-04 | POST capacity `abc` | Error `הזינו מספר שלם של כיכרות למכסה השבועית.` |
-| APR-05 | POST capacity change then restore | Notice `המכסה עודכנה.`; slots API updates; restore original  |
-| APR-06 | Arrow reorder then restore | Status `סדר החנות נשמר.`; shop order changes, then restore |
-| APR-07 | First row up disabled, last row down disabled | After JS `product-order.js` runs |
-
-Do not leave capacity or sort order changed.
-
-### New / edit product
-
-Fields: `name_en`, `name_he`, descriptions, ingredients, `price`, `image_url`, optional Drive picker, `delivery_limit`, checkboxes `counts_toward_capacity`, `is_frozen`, `is_chilled`, `is_active`.
-
-Drive UI is enabled on this host: file input `#product-picture-file`, upload `#product-picture-upload`, gallery `#product-pictures-grid` filled by `GET /admin/product-pictures?lang=he`.
-
-| ID | Action | Expected |
-| --- | --- | --- |
-| APR-08 | GET `/admin/products/new` | Heading `מוצר חדש`; Drive fieldset present |
-| APR-09 | Create QA product with Hebrew name and price | Redirect to edit with `נשמר.`; appears in admin list |
-| APR-10 | Leave QA product inactive | Not on shop |
-| APR-11 | Activate QA product | Appears on shop; then deactivate or delete |
-| APR-12 | Empty names | `הזינו שם מוצר בעברית או באנגלית.` |
-| APR-13 | Bad price | `הזינו מחיר תקין.` |
-| APR-14 | Bad delivery limit | Shared-quantity error |
-| APR-15 | Edit product 4 read-only | Names and price match shop; do not save changes |
-| APR-16 | Delete QA product | Notice `המוצר הוסר מהתפריט.`; gone from shop |
-| APR-17 | GET `/admin/product-pictures` as admin | JSON `{files, folder_url}` |
-| APR-18 | Same URL anonymous | Login redirect |
-| APR-19 | Upload with no file | JSON error |
-
-Never delete a real catalog product.
-
----
-
-## 14. Screen: Customers and passwords (`/admin/change-password`)
+## 13. Screen: Customers and passwords (`/admin/change-password`)
 
 Each user card: username, admin/guest markers, name, phone, email, address.
 
@@ -581,7 +528,7 @@ At scan: 14 cards, including Admin, dummy customers, guests, and named accounts.
 
 ---
 
-## 15. Screen: Delivery list (`/admin/delivery-list`)
+## 14. Screen: Delivery list (`/admin/delivery-list`)
 
 Options: date select (auto-submit), packing link, print button `הדפסת הרשימה`.
 
@@ -602,7 +549,7 @@ Scan baseline for 25 Dec 2026: `0 הזמנות` and `אין הזמנות לתא�
 
 ---
 
-## 16. Screen: Packing list (`/admin/packing-list`)
+## 15. Screen: Packing list (`/admin/packing-list`)
 
 Options: date select, link back to delivery list, print button.
 
@@ -614,7 +561,7 @@ Options: date select, link back to delivery list, print button.
 
 ---
 
-## 17. Screen: Google Docs backup (`/admin/delivery-doc`)
+## 16. Screen: Google Docs backup (`/admin/delivery-doc`)
 
 Options: date select; `פתיחת מסמך Google`; `הדפסה`; `רענון ממסד הנתונים`; link to on-site delivery list; back to admin.
 
@@ -632,7 +579,7 @@ Scan of 25 Dec: open-doc anchor had **no href** (no document yet). Print href wa
 
 ---
 
-## 18. Screen: Reports (`/admin/reports`)
+## 17. Screen: Reports (`/admin/reports`)
 
 Tabs: `הכנסות`, `מכירות לפי מוצר`, `לקוחות`.
 
@@ -664,7 +611,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 
 ---
 
-## 19. Access control and security
+## 18. Access control and security
 
 | ID | Action | Expected |
 | --- | --- | --- |
@@ -681,7 +628,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 
 ---
 
-## 20. API smoke (supports the UI plan)
+## 19. API smoke (supports the UI plan)
 
 | ID | Request | Expected |
 | --- | --- | --- |
@@ -692,7 +639,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 
 ---
 
-## 21. Cross-cutting business rules
+## 20. Cross-cutting business rules
 
 | ID | Rule | How to scrape |
 | --- | --- | --- |
@@ -709,7 +656,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 
 ---
 
-## 22. Minimal scraper recipe
+## 21. Minimal scraper recipe
 
 ```text
 1. Start with an empty cookie jar. GET /health
@@ -744,7 +691,7 @@ Replace `delivery_date` with the slot date from step 2.
 
 ---
 
-## 23. Cleanup checklist
+## 22. Cleanup checklist
 
 - Cancel QA orders (`CANCELLED`)
 - Delete QA products and QA users
@@ -755,7 +702,7 @@ Replace `delivery_date` with the slot date from step 2.
 
 ---
 
-## 24. Scan notes to re-verify
+## 23. Scan notes to re-verify
 
 These were true on 19 Dec 2026 and should be re-checked, not assumed forever:
 
