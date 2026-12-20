@@ -1604,6 +1604,8 @@ async def add_to_cart(request: Request, db: Session = Depends(get_db)):
     _use_lang(request, _posted_lang(form))
     user, redirect = _shopper(request, db)
     if redirect is not None:
+        if user is None and current_user(request, db) is None:
+            return _login_redirect(request, str(form.get("next") or "/"))
         return redirect
     day = _parse_date(str(form.get("delivery_date") or ""))
     try:
@@ -1894,9 +1896,7 @@ def home(
 ):
     resolve_lang(request)
     user = current_user(request, db)
-    if user is None:
-        return _login_redirect(request, "/")
-    if user.is_admin:
+    if user is not None and user.is_admin:
         return RedirectResponse(redirect_path("/admin"), status_code=302)
     selected = _parse_date(delivery_date)
     week = "coming"

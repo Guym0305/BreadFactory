@@ -98,8 +98,8 @@ def main() -> None:
 
     with TestClient(app) as client:
         opened = client.get("/?lang=en", follow_redirects=False)
-        expect(opened.status_code == 303, "catalog should require login")
-        expect("/login" in opened.headers["location"], opened.headers["location"])
+        expect(opened.status_code == 200, "catalog should open without an account")
+        expect("Shop this week's bake" in opened.text or "This week's bake" in opened.text or "Menu" in opened.text, "unsigned menu page missing")
         locked_orders = client.get("/orders?lang=en", follow_redirects=False)
         expect(locked_orders.status_code == 303, "order history should require login")
         expect("/login" in locked_orders.headers["location"], locked_orders.headers["location"])

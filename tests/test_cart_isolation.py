@@ -63,8 +63,8 @@ def main() -> None:
         if added.status_code != 303 or "/login" not in added.headers.get("location", ""):
             raise SystemExit("anonymous add should ask for login")
         home = visitor.get("/", follow_redirects=False)
-        if home.status_code != 303 or "/login" not in home.headers.get("location", ""):
-            raise SystemExit("anonymous shop should ask for login")
+        if home.status_code != 200:
+            raise SystemExit("anonymous shop should show the menu")
     with TestClient(app) as client:
         register(client, "cart_one", "0507222001")
         products = client.get("/api/v1/products").json()
