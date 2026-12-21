@@ -218,8 +218,17 @@ def assert_customer_credentials_available(
     email: str,
     exclude_customer_id: int | None = None,
 ) -> None:
-    phone_query = db.query(Customer).filter(Customer.phone == phone)
-    email_query = db.query(Customer).filter(func.lower(Customer.email) == email.lower())
+    registered = User.is_guest.is_(False)
+    phone_query = (
+        db.query(Customer)
+        .join(User, User.customer_id == Customer.id)
+        .filter(Customer.phone == phone, registered)
+    )
+    email_query = (
+        db.query(Customer)
+        .join(User, User.customer_id == Customer.id)
+        .filter(func.lower(Customer.email) == email.lower(), registered)
+    )
     if exclude_customer_id is not None:
         phone_query = phone_query.filter(Customer.id != exclude_customer_id)
         email_query = email_query.filter(Customer.id != exclude_customer_id)
