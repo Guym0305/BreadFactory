@@ -8,8 +8,23 @@
     const pending = document.querySelector("[data-cart-pending]");
     const message = document.querySelector("#order-message");
     const paymentInputs = Array.from(form.querySelectorAll('input[name="payment_method"]'));
+    const payFieldset = form.querySelector(".pay-methods");
     const otherWrap = form.querySelector("[data-pay-other]");
     const otherInput = form.querySelector('input[name="payment_other"]');
+
+    const showFormMessage = (text) => {
+      if (!message) {
+        return;
+      }
+      message.textContent = text;
+      message.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+
+    const clearPaymentError = () => {
+      if (payFieldset) {
+        payFieldset.classList.remove("is-invalid");
+      }
+    };
 
     const valueOf = (input) => {
       const parsed = Number.parseInt(input.value, 10);
@@ -126,12 +141,31 @@
     });
 
     paymentInputs.forEach((input) => {
-      input.addEventListener("change", syncPaymentOther);
+      input.addEventListener("change", () => {
+        clearPaymentError();
+        syncPaymentOther();
+      });
     });
 
     form.querySelectorAll('input[name="fulfillment"]').forEach((input) => {
       input.addEventListener("change", render);
     });
+
+    form.addEventListener(
+      "invalid",
+      (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.name !== "payment_method") {
+          return;
+        }
+        showFormMessage(form.dataset.choosePayment || "Choose how you will pay.");
+        if (payFieldset) {
+          payFieldset.classList.add("is-invalid");
+          payFieldset.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      },
+      true,
+    );
 
     form.addEventListener("submit", (event) => {
       const submitter = event.submitter;
@@ -141,26 +175,29 @@
       if (message) {
         message.textContent = "";
       }
+      clearPaymentError();
       if (used() < 1) {
         event.preventDefault();
-        if (message) {
-          message.textContent = form.dataset.chooseLoaf || "Choose at least one loaf.";
-        }
+        showFormMessage(form.dataset.chooseLoaf || "Choose at least one loaf.");
         return;
       }
       const method = selectedPayment();
       if (!method) {
         event.preventDefault();
-        if (message) {
-          message.textContent = form.dataset.choosePayment || "Choose how you will pay.";
+        showFormMessage(form.dataset.choosePayment || "Choose how you will pay.");
+        if (payFieldset) {
+          payFieldset.classList.add("is-invalid");
+          payFieldset.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+        const firstPayment = paymentInputs[0];
+        if (firstPayment) {
+          firstPayment.focus({ preventScroll: true });
         }
         return;
       }
       if (method === "other" && !(otherInput && otherInput.value.trim())) {
         event.preventDefault();
-        if (message) {
-          message.textContent = form.dataset.enterPaymentOther || "Enter how you will pay.";
-        }
+        showFormMessage(form.dataset.enterPaymentOther || "Enter how you will pay.");
         if (otherInput) {
           otherInput.focus();
         }

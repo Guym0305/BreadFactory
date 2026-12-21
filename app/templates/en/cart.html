@@ -160,7 +160,7 @@
           <p class="meta">Choose how you will pay. Sending the order records it and the payment method. Card details are not collected here.</p>
           <div class="pay-method-grid" role="radiogroup" aria-label="Payment method">
             <label class="pay-method">
-              <input type="radio" name="payment_method" value="bit" {% if saved.get('payment_method') == 'bit' %}checked{% endif %}>
+              <input type="radio" name="payment_method" value="bit" required {% if saved.get('payment_method') == 'bit' %}checked{% endif %}>
               <span class="pay-method-face">
                 <img src="/static/images/payment/bit.svg" alt="" width="40" height="40">
                 <span>Bit</span>

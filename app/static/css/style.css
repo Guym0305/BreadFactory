@@ -978,6 +978,21 @@ a:focus-visible {
   display: none;
 }
 
+.form-message:not(:empty) {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-clay) 12%, var(--color-parchment));
+  color: var(--color-olive);
+  font-weight: 600;
+}
+
+.pay-methods.is-invalid {
+  border-radius: 6px;
+  outline: 2px solid var(--color-clay);
+  outline-offset: 4px;
+}
+
 .pay-button {
   -webkit-appearance: none;
   appearance: none;
