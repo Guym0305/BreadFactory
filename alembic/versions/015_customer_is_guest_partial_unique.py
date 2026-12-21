@@ -1,6 +1,6 @@
 """Move is_guest to customers and partial-unique phone/email for registered rows.
 
-Revision ID: 015_customer_is_guest_partial_unique
+Revision ID: 015_customer_is_guest_uq
 Revises: 014_product_sort_order
 Create Date: 2026-12-21
 """
@@ -10,7 +10,7 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "015_customer_is_guest_partial_unique"
+revision: str = "015_customer_is_guest_uq"
 down_revision: Union[str, None] = "014_product_sort_order"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
