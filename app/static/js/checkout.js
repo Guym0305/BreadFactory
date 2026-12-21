@@ -208,6 +208,29 @@
     render();
   }
 
+  document.querySelectorAll("[data-ingredients-toggle]").forEach((button) => {
+    const panelId = button.getAttribute("aria-controls");
+    const panel = panelId ? document.getElementById(panelId) : null;
+    const icon = button.querySelector(".ingredients-toggle-icon");
+    if (!panel) {
+      return;
+    }
+    button.addEventListener("click", () => {
+      const open = button.getAttribute("aria-expanded") === "true";
+      const next = !open;
+      button.setAttribute("aria-expanded", next ? "true" : "false");
+      panel.hidden = !next;
+      if (icon) {
+        icon.textContent = next ? "−" : "+";
+      }
+      const expandedLabel = button.dataset.labelExpanded;
+      const collapsedLabel = button.dataset.labelCollapsed;
+      if (expandedLabel && collapsedLabel) {
+        button.setAttribute("aria-label", next ? expandedLabel : collapsedLabel);
+      }
+    });
+  });
+
   document.querySelectorAll(".add-cart").forEach((addForm) => {
     const input = addForm.querySelector(".qty-input");
     if (!input) {

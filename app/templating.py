@@ -10,7 +10,7 @@ from app.services.auth import WELCOME_COOKIE, consume_login_welcome
 from app.services.cart import read_cart
 from app.services.places import DELIVERY_CITIES, PICKUP_POINTS
 from app.services.slots import DELIVERY_WINDOW, MONTHS, WEEKDAYS
-from app.services.variants import line_title, offers_version, variant_label
+from app.services.variants import line_title, offers_version, product_ingredients, variant_label
 
 PAYMENT_LABEL_KEYS = {
     "bit": "pay_bit",
@@ -86,6 +86,7 @@ templates.env.globals["payment_label"] = payment_label
 templates.env.globals["offers_version"] = offers_version
 templates.env.globals["variant_label"] = variant_label
 templates.env.globals["line_title"] = line_title
+templates.env.globals["product_ingredients"] = product_ingredients
 
 
 def redirect_path(path: str, lang: str | None = None) -> str:

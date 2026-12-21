@@ -41,7 +41,10 @@
                 <img src="{{ line.product.image_url }}" alt="תצלום של {{ line.product.name_he }}" width="400" height="400">
               </figure>
               <div>
-                <h3>{{ line.product.name_he }}</h3>
+                <div class="product-heading">
+                  <h3>{{ line.product.name_he }}</h3>
+                  {% with product=line.product, suffix_id=line.variant or '' %}{% include "partials/product_ingredients_toggle.html" %}{% endwith %}
+                </div>
                 {% if line.variant %}<p class="meta">{{ variant_label(line.variant, lang) }}</p>{% endif %}
                 <p class="price">{{ line.product.price|money }}</p>
                 <div class="cart-line-actions">

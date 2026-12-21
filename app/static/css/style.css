@@ -781,8 +781,76 @@ html[lang="he"] .week-label {
   object-position: center;
 }
 
+.product-heading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.45rem;
+  align-items: start;
+  margin-bottom: 0.35rem;
+}
+
+.product-heading h3 {
+  margin: 0;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.ingredients-toggle-btn {
+  grid-column: 2;
+  grid-row: 1;
+  flex-shrink: 0;
+  align-self: start;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-clay);
+  border-radius: 50%;
+  background: var(--color-parchment);
+  color: var(--color-olive);
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ingredients-toggle-btn:hover {
+  background: #ebe4d8;
+}
+
+.ingredients-toggle-btn[aria-expanded="true"] .ingredients-toggle-icon {
+  display: inline-block;
+  transform: translateY(-1px);
+}
+
+.ingredients-panel {
+  grid-column: 1 / -1;
+  margin: 0.35rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-inline-start: 3px solid var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 8%, var(--color-parchment));
+}
+
+.ingredients-panel-label {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+
+.ingredients-panel-text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 .loaf h3 {
   margin: 0 0 0.35rem;
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  line-height: 1.15;
+}
+
+.loaf-copy .product-heading h3 {
+  margin: 0;
   font-size: clamp(1.35rem, 2vw, 1.85rem);
   line-height: 1.15;
 }
@@ -2313,6 +2381,10 @@ label.delivery-option {
   margin: 0;
   font-size: clamp(1.45rem, 3vw, 2rem);
   line-height: 1.15;
+}
+
+.cart-line .product-heading h3 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
 }
 
 .cart-line .price {

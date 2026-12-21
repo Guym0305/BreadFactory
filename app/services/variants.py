@@ -27,6 +27,19 @@ def variant_label(variant: str | None, lang: str) -> str:
     return labels.get(variant or "", "")
 
 
+def product_ingredients(product, lang: str) -> str | None:
+    if product is None:
+        return None
+    if lang == "he":
+        text = product.ingredients_he or product.ingredients
+    else:
+        text = product.ingredients_en or product.ingredients
+    if not text:
+        return None
+    cleaned = str(text).strip()
+    return cleaned or None
+
+
 def line_title(product, variant: str | None, lang: str) -> str:
     if product is None:
         name = "לחם" if lang == "he" else "Loaf"

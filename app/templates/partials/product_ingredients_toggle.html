@@ -1,0 +1,20 @@
+{% set ing = product_ingredients(product, lang) %}
+{% if ing %}
+  {% set panel_id = 'ingredients-' ~ product.id ~ (('-' ~ suffix_id) if suffix_id else '') %}
+  <button
+    type="button"
+    class="ingredients-toggle-btn"
+    data-ingredients-toggle
+    aria-expanded="false"
+    aria-controls="{{ panel_id }}"
+    aria-label="{% if lang == 'he' %}הצגת רכיבים{% else %}Show ingredients{% endif %}"
+    data-label-collapsed="{% if lang == 'he' %}הצגת רכיבים{% else %}Show ingredients{% endif %}"
+    data-label-expanded="{% if lang == 'he' %}הסתרת רכיבים{% else %}Hide ingredients{% endif %}"
+  >
+    <span class="ingredients-toggle-icon" aria-hidden="true">+</span>
+  </button>
+  <div class="ingredients-panel" id="{{ panel_id }}" hidden>
+    <p class="ingredients-panel-label meta">{% if lang == 'he' %}רכיבים{% else %}Ingredients{% endif %}</p>
+    <p class="ingredients-panel-text">{{ ing }}</p>
+  </div>
+{% endif %}

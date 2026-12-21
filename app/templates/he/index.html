@@ -81,7 +81,10 @@
               <img src="{{ product.image_url }}" alt="תצלום של {{ product.name_he }}" width="740" height="740" loading="lazy" decoding="async">
             </figure>
             <div class="loaf-copy">
-              <h3>{{ product.name_he }}</h3>
+              <div class="product-heading">
+                <h3>{{ product.name_he }}</h3>
+                {% include "partials/product_ingredients_toggle.html" %}
+              </div>
               <p class="price">{{ product.price|money }}</p>
               {% if product.description_he %}
                 <p>{{ product.description_he }}</p>
