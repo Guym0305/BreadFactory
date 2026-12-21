@@ -85,6 +85,7 @@ def create_checkout(db: Session, data: CheckoutIn, user: User | None = None) -> 
             phone=data.phone,
             email=data.email,
             address=data.address,
+            is_guest=True,
         )
         db.add(customer)
         db.flush()

@@ -68,7 +68,7 @@ def customer_key(customer: Customer | None) -> tuple[str, str]:
     if customer is None:
         return ("missing", "0")
     user = customer.user
-    if user is not None and not user.is_guest:
+    if user is not None and not customer.is_guest:
         return ("account", str(customer.id))
     phone = normalize_phone(customer.phone)
     if phone:

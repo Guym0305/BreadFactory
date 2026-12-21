@@ -70,9 +70,10 @@ class Customer(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     full_name = Column(String(100), nullable=False)
-    phone = Column(String(20), nullable=False, unique=True, index=True)
-    email = Column(String(100), nullable=False, unique=True, index=True)
+    phone = Column(String(20), nullable=False, index=True)
+    email = Column(String(100), nullable=False, index=True)
     address = Column(Text, nullable=False)
+    is_guest = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=utcnow)
 
     orders = relationship("Order", back_populates="customer")
@@ -85,12 +86,17 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(40), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=True)
-    is_guest = Column(Boolean, default=False, nullable=False)
     is_admin = Column(Boolean, default=False, nullable=False)
     customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False, unique=True, index=True)
     created_at = Column(DateTime, default=utcnow)
 
     customer = relationship("Customer", back_populates="user")
+
+    @property
+    def is_guest(self) -> bool:
+        if self.customer is None:
+            return False
+        return bool(self.customer.is_guest)
 
 
 

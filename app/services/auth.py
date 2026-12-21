@@ -146,13 +146,14 @@ def require_user(request: Request, db: Session) -> User:
     return user
 
 
-def _provisional_customer(display_name: str) -> Customer:
+def _provisional_customer(display_name: str, *, is_guest: bool) -> Customer:
     suffix = secrets.token_hex(4)
     return Customer(
         full_name=display_name,
         phone=f"+199{secrets.randbelow(10**9):09d}",
         email=f"{suffix}{PLACEHOLDER_EMAIL_SUFFIX}",
         address=PLACEHOLDER_ADDRESS,
+        is_guest=is_guest,
         created_at=utcnow(),
     )
 
@@ -218,16 +219,11 @@ def assert_customer_credentials_available(
     email: str,
     exclude_customer_id: int | None = None,
 ) -> None:
-    registered = User.is_guest.is_(False)
-    phone_query = (
-        db.query(Customer)
-        .join(User, User.customer_id == Customer.id)
-        .filter(Customer.phone == phone, registered)
-    )
-    email_query = (
-        db.query(Customer)
-        .join(User, User.customer_id == Customer.id)
-        .filter(func.lower(Customer.email) == email.lower(), registered)
+    registered = Customer.is_guest.is_(False)
+    phone_query = db.query(Customer).filter(Customer.phone == phone, registered)
+    email_query = db.query(Customer).filter(
+        func.lower(Customer.email) == email.lower(),
+        registered,
     )
     if exclude_customer_id is not None:
         phone_query = phone_query.filter(Customer.id != exclude_customer_id)
@@ -274,6 +270,7 @@ def register_user(
         phone=cleaned_phone,
         email=cleaned_email,
         address=cleaned_address,
+        is_guest=False,
         created_at=utcnow(),
     )
     db.add(customer)
@@ -281,7 +278,6 @@ def register_user(
     user = User(
         username=name,
         password_hash=hash_password(password),
-        is_guest=False,
         is_admin=False,
         customer_id=customer.id,
     )
@@ -356,13 +352,12 @@ def create_guest_user(db: Session) -> User:
     for _ in range(8):
         name = f"guest_{secrets.token_hex(4)}"
         if db.query(User.id).filter(User.username == name).first() is None:
-            customer = _provisional_customer(name)
+            customer = _provisional_customer(name, is_guest=True)
             db.add(customer)
             db.flush()
             user = User(
                 username=name,
                 password_hash=None,
-                is_guest=True,
                 is_admin=False,
                 customer_id=customer.id,
             )
@@ -383,13 +378,12 @@ def ensure_admin_user(db: Session) -> None:
         return
     user = _find_user_by_username(db, username)
     if user is None:
-        customer = _provisional_customer(username)
+        customer = _provisional_customer(username, is_guest=False)
         db.add(customer)
         db.flush()
         user = User(
             username=username,
             password_hash=hash_password(password),
-            is_guest=False,
             is_admin=True,
             customer_id=customer.id,
         )
@@ -397,7 +391,7 @@ def ensure_admin_user(db: Session) -> None:
     else:
         user.username = username
         user.is_admin = True
-        user.is_guest = False
+        user.customer.is_guest = False
         if not verify_password(password, user.password_hash):
             user.password_hash = hash_password(password)
     db.commit()

@@ -33,7 +33,7 @@ from fastapi.testclient import TestClient
 
 from app.database import SessionLocal
 from app.main import app
-from app.models.bakery import Order, Product, User
+from app.models.bakery import Customer, Order, Product, User
 from app.services.errors import CheckoutError
 from app.services.payments import mask_card, verify_webhook_signature
 
@@ -424,7 +424,13 @@ def main() -> None:
         db = SessionLocal()
         try:
             stored = db.query(Order).filter_by(order_number=order_number).one()
-            guest = db.query(User).filter(User.is_guest.is_(True)).order_by(User.id.desc()).first()
+            guest = (
+                db.query(User)
+                .join(Customer)
+                .filter(Customer.is_guest.is_(True))
+                .order_by(User.id.desc())
+                .first()
+            )
             expect(guest is not None, "guest user missing")
             expect(stored.customer_id == guest.customer_id, "order should use the signed-in customer")
             expect(stored.payment_method == "paybox", stored.payment_method)

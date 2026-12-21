@@ -45,14 +45,20 @@ def main() -> None:
         "last week should be the previous Sunday through Saturday",
     )
 
-    guest_a = Customer(full_name="A", phone="050-111-1111", email="a@example.com", address="-")
-    guest_a.user = User(username="a", is_guest=True, customer=guest_a)
-    guest_b = Customer(full_name="B", phone="0501111111", email="b@example.com", address="-")
-    guest_b.user = User(username="b", is_guest=True, customer=guest_b)
+    guest_a = Customer(
+        full_name="A", phone="050-111-1111", email="a@example.com", address="-", is_guest=True
+    )
+    guest_a.user = User(username="a", customer=guest_a)
+    guest_b = Customer(
+        full_name="B", phone="0501111111", email="b@example.com", address="-", is_guest=True
+    )
+    guest_b.user = User(username="b", customer=guest_b)
     expect(customer_key(guest_a) == customer_key(guest_b), "guest orders with the same phone should match")
-    account = Customer(full_name="C", phone="0501111111", email="c@example.com", address="-")
+    account = Customer(
+        full_name="C", phone="0501111111", email="c@example.com", address="-", is_guest=False
+    )
     account.id = 9
-    account.user = User(username="c", is_guest=False, customer=account)
+    account.user = User(username="c", customer=account)
     expect(customer_key(account) == ("account", "9"), "an account is not grouped only by phone")
 
     with TestClient(app):
@@ -66,19 +72,21 @@ def main() -> None:
             phone="0525550101",
             email="guest-report@example.com",
             address="משלוח · הר אדר, 1",
+            is_guest=True,
         )
         db.add(guest)
         db.flush()
-        db.add(User(username="guest_report", is_guest=True, customer_id=guest.id))
+        db.add(User(username="guest_report", customer_id=guest.id))
         regular = Customer(
             full_name="לקוחה קבועה",
             phone="0525550102",
             email="regular-report@example.com",
             address="משלוח · הר אדר, 2",
+            is_guest=False,
         )
         db.add(regular)
         db.flush()
-        db.add(User(username="regular_report", is_guest=False, customer_id=regular.id))
+        db.add(User(username="regular_report", customer_id=regular.id))
         db.commit()
 
         def add(customer, day, total, lines, status=OrderStatus.PAID):
