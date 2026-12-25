@@ -184,6 +184,8 @@ def resolve_lang(request: Request) -> str:
     query = request.query_params.get("lang")
     if query in SUPPORTED:
         return set_lang(query)
+    if request.url.path == "/":
+        return set_lang(DEFAULT_LANG)
     cookie = request.cookies.get("bf_lang")
     if cookie in SUPPORTED:
         return set_lang(cookie)
@@ -193,8 +195,8 @@ def resolve_lang(request: Request) -> str:
 def language_switch(request: Request, target: str) -> str:
     path = request.url.path if request.method == "GET" else "/"
     params = dict(request.query_params) if request.method == "GET" else {}
-    params["lang"] = target
-    if path != "/" and "date" in params and not path.endswith("/"):
-        pass
+    params.pop("lang", None)
+    if target != DEFAULT_LANG:
+        params["lang"] = target
     query = urlencode(params)
     return f"{path}?{query}" if query else path

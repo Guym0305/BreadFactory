@@ -68,7 +68,7 @@ def main() -> None:
     body = message.get_content()
     expect(message["To"] == "bakery@example.com", message["To"])
     expect(message["Subject"] == "הזמנה חדשה BAKE-20261218-123", message["Subject"])
-    expect("Reply-To" in message and message["Reply-To"] == "noa@example.com", "reply goes to the customer")
+    expect("Reply-To" in message and message["Reply-To"] == "sender@example.com", "reply goes to the bakery sender")
     expect("נועה לוי" in body, "customer name missing")
     expect("0502222222" in body, "additional phone missing")
     expect("לחם מחמצת × 2" in body, "product line missing")

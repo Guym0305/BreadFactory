@@ -4,7 +4,7 @@
 
 {% block content %}
   <section class="shell bake" aria-labelledby="cart-heading">
-    <h2 id="cart-heading">הסל</h2>
+    <h1 id="cart-heading">הסל</h1>
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
@@ -23,7 +23,7 @@
     {% if not lines %}
       <div class="cart-empty">
         <p>הסל ריק.</p>
-        <p><a class="pay-button" href="/?lang=he#the-bake">למבחר השבוע</a></p>
+        <p><a class="pay-button" href="/#the-bake">למבחר השבוע</a></p>
       </div>
     {% endif %}
 
@@ -75,7 +75,7 @@
       <div class="details" id="details">
         <h2>פרטי הזמנה</h2>
         {% if not current_user %}
-          <p class="meta"><a href="/login?lang=he&amp;next=/cart">התחברו</a> כדי למלא את הפרטים השמורים.</p>
+          <p class="meta"><a href="/login?next=/cart">התחברו</a> כדי למלא את הפרטים השמורים.</p>
         {% endif %}
         <label>
           <span>שם מלא</span>

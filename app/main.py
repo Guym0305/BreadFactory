@@ -3,7 +3,10 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from urllib.parse import urlencode
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import orders, payments, products
@@ -43,12 +46,44 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Bread Factory", lifespan=lifespan)
-static_dir = Path(__file__).resolve().parent / "static"
+app_dir = Path(__file__).resolve().parent
+static_dir = app_dir / "static"
+seo_assets = app_dir / "seo_assets"
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 app.include_router(products.router)
 app.include_router(orders.router)
 app.include_router(payments.router)
 app.include_router(pages)
+
+
+@app.middleware("http")
+async def canonical_host_and_lang(request, call_next):
+    host = (request.headers.get("host") or "").split(":")[0].lower()
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    proto = forwarded.split(",")[-1].strip().lower() if forwarded else request.url.scheme
+
+    if host == "www.lehembahar.com":
+        target = f"https://lehembahar.com{request.url.path}"
+        if request.url.query:
+            target = f"{target}?{request.url.query}"
+        return RedirectResponse(target, status_code=301)
+
+    if host == "lehembahar.com" and proto == "http":
+        target = f"https://lehembahar.com{request.url.path}"
+        if request.url.query:
+            target = f"{target}?{request.url.query}"
+        return RedirectResponse(target, status_code=301)
+
+    if request.query_params.get("lang") == "he":
+        kept = [(key, value) for key, value in request.query_params.multi_items() if key != "lang"]
+        target = request.url.path
+        if kept:
+            target = f"{target}?{urlencode(kept)}"
+        if request.url.fragment:
+            target = f"{target}#{request.url.fragment}"
+        return RedirectResponse(target, status_code=301)
+
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -68,3 +103,21 @@ async def security_headers(request, call_next):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    return FileResponse(seo_assets / "robots.txt", media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml():
+    return FileResponse(seo_assets / "sitemap.xml", media_type="application/xml")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico():
+    return FileResponse(
+        static_dir / "images" / "logo-mark.png",
+        media_type="image/png",
+    )

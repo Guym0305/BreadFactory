@@ -4,7 +4,7 @@
 
 {% block content %}
   <section class="shell bake" aria-labelledby="cart-heading">
-    <h2 id="cart-heading">Your cart</h2>
+    <h1 id="cart-heading">Your cart</h1>
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
@@ -38,11 +38,11 @@
           {% for line in lines %}
             <article class="cart-line">
               <figure>
-                <img src="{{ line.product.image_url }}" alt="Photograph of {{ line.product.name_en }}" width="400" height="400">
+                <img src="{{ line.product.image_url }}" alt="{{ line.product|product_name }}" width="400" height="400">
               </figure>
               <div>
                 <div class="product-heading">
-                  <h3>{{ line.product.name_en }}</h3>
+                  <h3>{{ line.product|product_name }}</h3>
                   {% with product=line.product, suffix_id=line.variant or '' %}{% include "partials/product_ingredients_toggle.html" %}{% endwith %}
                 </div>
                 {% if line.variant %}<p class="meta">{{ variant_label(line.variant, lang) }}</p>{% endif %}

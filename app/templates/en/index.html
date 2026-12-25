@@ -1,5 +1,10 @@
 {% extends "en/base.html" %}
 
+{% block structured_data %}
+{% include "partials/schema_bakery.html" %}
+{% include "partials/schema_itemlist.html" %}
+{% endblock %}
+
 {% block content %}
   <section class="hero shell">
     <div class="hero-layout">
@@ -9,7 +14,7 @@
         </div>
         <h1 class="hero-title">Handcrafted Sourdough Bread</h1>
         <p class="hero-line">Baked with love, delivered on Friday.</p>
-        <p class="lede">We bake once a week, just for you. Orders close on Wednesday at 20:00, and the bread goes out for delivery or pickup on Friday to the selected towns.</p>
+        <p class="lede">We bake once a week, just for you. Orders close on Wednesday at 20:00, and the bread goes out for delivery or pickup on Friday to Ma’ale HaHamisha, Kiryat Anavim, Beit Nekofa, Neve Ilan, Yad HaShmona, Sho’eva, Shoresh, Har Adar and Mevaseret Zion.</p>
         <p class="hero-cta"><a class="pay-button" href="#the-bake">Shop this week's bake</a></p>
       </div>
       <figure class="hero-photo">
@@ -78,11 +83,11 @@
           {% set add_room = product_room.get(product.id, 0) %}
           <article class="loaf" id="loaf-{{ product.id }}">
             <figure>
-              <img src="{{ product.image_url }}" alt="Photograph of {{ product.name_en }}" width="740" height="740" loading="lazy" decoding="async">
+              <img src="{{ product.image_url }}" alt="{{ product|product_name }}" width="740" height="740" loading="lazy" decoding="async">
             </figure>
             <div class="loaf-copy">
               <div class="product-heading">
-                <h3>{{ product.name_en }}</h3>
+                <h3>{{ product|product_name }}</h3>
                 {% include "partials/product_ingredients_toggle.html" %}
               </div>
               <p class="price">{{ product.price|money }}</p>
@@ -126,9 +131,9 @@
                 </div>
                 <div class="add-row">
                   <div class="qty">
-                    <button type="button" class="step" data-dir="-1" aria-label="Fewer {{ product.name_en }}">−</button>
-                    <input class="qty-input" type="number" name="quantity" value="1" min="1" max="{{ add_room }}" inputmode="numeric" aria-label="Quantity of {{ product.name_en }} to add">
-                    <button type="button" class="step" data-dir="1" aria-label="More {{ product.name_en }}">+</button>
+                    <button type="button" class="step" data-dir="-1" aria-label="Fewer {{ product|product_name }}">−</button>
+                    <input class="qty-input" type="number" name="quantity" value="1" min="1" max="{{ add_room }}" inputmode="numeric" aria-label="Quantity of {{ product|product_name }} to add">
+                    <button type="button" class="step" data-dir="1" aria-label="More {{ product|product_name }}">+</button>
                   </div>
                   <button class="pay-button" type="submit">Add to cart</button>
                   {% if added and added_product == product.id %}

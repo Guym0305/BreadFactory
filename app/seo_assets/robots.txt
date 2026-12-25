@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /orders
+Disallow: /admin/
+Disallow: /checkout
+
+# /cart and /login are intentionally NOT disallowed:
+# they must carry <meta name="robots" content="noindex, follow"> in code,
+# and crawlers need to fetch them to see it.
+
+Sitemap: https://lehembahar.com/sitemap.xml

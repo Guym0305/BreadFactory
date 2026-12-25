@@ -40,13 +40,20 @@ def product_ingredients(product, lang: str) -> str | None:
     return cleaned or None
 
 
+def _english_product_name(product) -> str:
+    english = (getattr(product, "name_en", None) or "").strip()
+    if english and english.lower() != "none":
+        return english
+    return (product.name_he or product.name or "").strip() or "Loaf"
+
+
 def line_title(product, variant: str | None, lang: str) -> str:
     if product is None:
         name = "לחם" if lang == "he" else "Loaf"
     elif lang == "he":
         name = product.name_he or product.name
     else:
-        name = product.name_en or product.name
+        name = _english_product_name(product)
     label = variant_label(variant, lang)
     if label:
         return f"{name} · {label}"

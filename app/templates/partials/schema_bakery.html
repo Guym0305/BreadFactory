@@ -1,0 +1,31 @@
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Bakery",
+  "name": {% if lang == 'en' %}"Lehem Bahar"{% else %}"לחם בהר"{% endif %},
+  "url": "{{ site_origin() }}/",
+  "logo": "{{ site_origin() }}/static/images/logo-mark.png",
+  "image": "{{ site_origin() }}/static/images/hero-loaf.jpg",
+  "description": {% if lang == 'en' %}"Handmade sourdough breads, challah, pastries and cakes. Baked once a week; order by Wednesday 20:00 for Friday delivery or pickup 8:00–12:00."{% else %}"לחמי מחמצת בעבודת יד, חלות, מאפים ועוגות. אופים פעם בשבוע; הזמנות עד יום רביעי ב־20:00, משלוח או איסוף ביום שישי 8:00–12:00."{% endif %},
+  "telephone": "+972-58-460-1642",
+  "priceRange": "₪",
+  "areaServed": [
+    "מעלה החמישה",
+    "קריית ענבים",
+    "בית נקופה",
+    "נווה אילן",
+    "יד השמונה",
+    "שואבה",
+    "שורש",
+    "הר אדר",
+    "מבשרת ציון"
+  ],
+  "sameAs": [
+    "https://www.instagram.com/lehem.bahar/"
+  ],
+  "potentialAction": {
+    "@type": "OrderAction",
+    "target": "{{ site_origin() }}/"
+  }
+}
+</script>

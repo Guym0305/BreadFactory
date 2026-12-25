@@ -340,5 +340,10 @@ def seed_products(db: Session) -> None:
         quinoa.name_en = "Sourdough Grain Bread with Quinoa"
         if not quinoa.name or quinoa.name == quinoa.name_he:
             quinoa.name = quinoa.name_en
+
+    for product in db.query(Product).filter(Product.is_removed.is_(False)):
+        en = (product.name_en or "").strip()
+        if en.lower() == "none":
+            product.name_en = None
     db.commit()
     ensure_admin_user(db)

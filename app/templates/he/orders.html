@@ -4,12 +4,12 @@
 {% block content %}
   <section class="shell bake" aria-labelledby="orders-heading">
     <p class="kicker">היסטוריה</p>
-    <h2 id="orders-heading">ההזמנות שלי</h2>
+    <h1 id="orders-heading">ההזמנות שלי</h1>
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% endif %}
     {% if not orders %}
-      <p class="cart-empty">אין הזמנות עדיין. <a href="/?lang=he">בחרו כיכר</a> מהאפייה של השבוע.</p>
+      <p class="cart-empty">אין הזמנות עדיין. <a href="/">בחרו כיכר</a> מהאפייה של השבוע.</p>
     {% else %}
       <div class="order-history">
         {% for order in orders %}

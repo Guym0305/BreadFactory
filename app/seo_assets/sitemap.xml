@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Canonical scheme: Hebrew without parameter, English with ?lang=en.
+     Keep /about entries only after /about is opened to guests.
+     Update lastmod when page content actually changes. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://lehembahar.com/</loc>
+    <xhtml:link rel="alternate" hreflang="he" href="https://lehembahar.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lehembahar.com/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lehembahar.com/"/>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://lehembahar.com/?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="he" href="https://lehembahar.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lehembahar.com/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lehembahar.com/"/>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://lehembahar.com/about</loc>
+    <xhtml:link rel="alternate" hreflang="he" href="https://lehembahar.com/about"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lehembahar.com/about?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lehembahar.com/about"/>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://lehembahar.com/about?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="he" href="https://lehembahar.com/about"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lehembahar.com/about?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lehembahar.com/about"/>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://lehembahar.com/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="he" href="https://lehembahar.com/privacy"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lehembahar.com/privacy?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lehembahar.com/privacy"/>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://lehembahar.com/privacy?lang=en</loc>
+    <xhtml:link rel="alternate" hreflang="he" href="https://lehembahar.com/privacy"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lehembahar.com/privacy?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lehembahar.com/privacy"/>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+</urlset>

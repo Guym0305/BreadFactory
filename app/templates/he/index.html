@@ -1,5 +1,10 @@
 {% extends "he/base.html" %}
 
+{% block structured_data %}
+{% include "partials/schema_bakery.html" %}
+{% include "partials/schema_itemlist.html" %}
+{% endblock %}
+
 {% block content %}
   <section class="hero shell">
     <div class="hero-layout">
@@ -9,7 +14,7 @@
         </div>
         <h1 class="hero-title">לחמי מחמצת בעבודת יד</h1>
         <p class="hero-line">נאפים באהבה, מגיעים אליכם בשישי.</p>
-        <p class="lede">אנחנו אופים פעם בשבוע, במיוחד בשבילכם. ההזמנות נסגרות ביום רביעי בשעה 20:00, והלחמים יוצאים למשלוח או לאיסוף ביום שישי ליישובים הנבחרים.</p>
+        <p class="lede">אנחנו אופים פעם בשבוע, במיוחד בשבילכם. ההזמנות נסגרות ביום רביעי בשעה 20:00, והלחמים יוצאים למשלוח או לאיסוף ביום שישי לישובים: מעלה החמישה, קריית ענבים, בית נקופה, נווה אילן, יד השמונה, שואבה, שורש, הר אדר ומבשרת ציון.</p>
         <p class="hero-cta"><a class="pay-button" href="#the-bake">למבחר השבוע</a></p>
       </div>
       <figure class="hero-photo">
@@ -70,7 +75,7 @@
       <h2 id="bake-heading" class="visually-hidden">מבחר השבוע</h2>
       <div class="catalog-rule" aria-hidden="true"></div>
       {% if added %}
-        <p class="banner banner-welcome"{% if not added_product %} role="status"{% endif %}>הפריט נוסף לסל. <a href="/cart?lang=he">לצפייה בסל</a></p>
+        <p class="banner banner-welcome"{% if not added_product %} role="status"{% endif %}>הפריט נוסף לסל. <a href="/cart">לצפייה בסל</a></p>
       {% endif %}
       <div class="loaves">
         {% for product in products %}
@@ -108,7 +113,7 @@
                 <input type="hidden" name="lang" value="he">
                 <input type="hidden" name="delivery_date" value="{{ slot.date }}">
                 <input type="hidden" name="product_id" value="{{ product.id }}">
-                <input type="hidden" name="next" value="/?lang=he#loaf-{{ product.id }}">
+                <input type="hidden" name="next" value="/#loaf-{{ product.id }}">
                 <div class="loaf-version">
                   {% if offers_version(product) %}
                     <fieldset class="version-choice">
@@ -132,7 +137,7 @@
                   </div>
                   <button class="pay-button" type="submit">הוספה לסל</button>
                   {% if added and added_product == product.id %}
-                    <p class="banner banner-welcome" role="status">הפריט נוסף לסל. <a href="/cart?lang=he">לצפייה בסל</a></p>
+                    <p class="banner banner-welcome" role="status">הפריט נוסף לסל. <a href="/cart">לצפייה בסל</a></p>
                   {% endif %}
                   {% if held == 1 %}
                     <p class="meta">כיכר אחת בסל</p>

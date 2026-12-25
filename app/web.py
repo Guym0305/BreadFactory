@@ -476,8 +476,6 @@ def _render_home(
 def about_page(request: Request, db: Session = Depends(get_db)):
     resolve_lang(request)
     user = current_user(request, db)
-    if user is None:
-        return _login_redirect(request, "/about")
     return render(
         request,
         "about.html",

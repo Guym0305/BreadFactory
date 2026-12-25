@@ -1976,6 +1976,11 @@ button.text-button {
   font-size: 0.85rem;
 }
 
+.site-footer .footer-meta {
+  padding-top: 0.5rem;
+  border-top: none;
+}
+
 .site-footer a {
   color: inherit;
   border-bottom: 1px solid var(--color-gold);

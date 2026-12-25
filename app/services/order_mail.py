@@ -124,10 +124,11 @@ def compose_order_email(order: Order, settings: Settings) -> EmailMessage:
     sender = settings.smtp_from.strip() or settings.smtp_username.strip()
     message = EmailMessage()
     message["Subject"] = f"הזמנה חדשה {order.order_number}"
-    message["From"] = formataddr(("לחם בהר", sender))
+    display = settings.order_mail_from_name.strip() or "Lehem Bahar"
+    message["From"] = formataddr((display, sender))
     message["To"] = settings.order_notify_email.strip()
-    if customer is not None and (customer.email or "").strip():
-        message["Reply-To"] = customer.email.strip()
+    if sender:
+        message["Reply-To"] = sender
     message.set_content("\n".join(lines), charset="utf-8")
     return message
 

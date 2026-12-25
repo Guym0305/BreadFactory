@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
+    order_mail_from_name: str = "Lehem Bahar"
     # When Google OAuth is set, try Gmail API before SMTP (needs gmail.send on the refresh token).
     order_mail_prefer_gmail_api: bool = True
 
