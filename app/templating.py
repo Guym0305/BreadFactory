@@ -1,3 +1,4 @@
+from datetime import timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import Request
@@ -10,7 +11,7 @@ from app.seo import canonical_for_request, page_url, request_seo_lang, site_orig
 from app.services.auth import WELCOME_COOKIE, consume_login_welcome
 from app.services.cart import read_cart
 from app.services.places import DELIVERY_CITIES, PICKUP_POINTS
-from app.services.slots import DELIVERY_WINDOW, MONTHS, WEEKDAYS
+from app.services.slots import BAKERY_TZ, DELIVERY_WINDOW, MONTHS, WEEKDAYS
 from app.services.admin import cold_short_name
 from app.services.variants import line_title, offers_version, product_ingredients, variant_label
 
@@ -59,6 +60,14 @@ def money(value: float) -> str:
     return f"₪{amount:.2f}"
 
 
+def placed_when(value) -> str:
+    """Order placement time in the bakery's local clock."""
+    if value is None:
+        return "—"
+    created = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return created.astimezone(BAKERY_TZ).strftime("%Y-%m-%d %H:%M")
+
+
 def delivery_label(value, lang: str = "en") -> str:
     chosen = lang if lang in WEEKDAYS else "en"
     weekday = WEEKDAYS[chosen][value.weekday()]
@@ -95,6 +104,7 @@ def product_name(product, lang: str | None = None) -> str:
 
 templates.env.filters["money"] = money
 templates.env.filters["delivery_label"] = delivery_label
+templates.env.filters["placed_when"] = placed_when
 templates.env.filters["payment_label"] = payment_label
 templates.env.globals["delivery_window"] = DELIVERY_WINDOW
 templates.env.globals["payment_label"] = payment_label

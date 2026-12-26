@@ -13,6 +13,7 @@
       <div><dt>לקוח</dt><dd>{{ order.customer.full_name if order.customer else "—" }}</dd></div>
       <div><dt>טלפון</dt><dd>{{ order.customer.phone if order.customer else "—" }}{% if order.alt_phone %} · נוסף: {{ order.alt_phone }}{% endif %}</dd></div>
       <div><dt>כתובת</dt><dd>{{ order.customer.address if order.customer else "—" }}</dd></div>
+      <div><dt>בוצעה</dt><dd>{{ order.created_at|placed_when }}</dd></div>
       <div><dt>משלוח</dt><dd>{{ order.delivery_date|delivery_label(lang) }}</dd></div>
       {% set payment = payment_label(order.payment_method, order.payment_other) %}
       {% if payment %}<div><dt>תשלום</dt><dd>{{ payment }}</dd></div>{% endif %}

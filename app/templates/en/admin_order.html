@@ -13,6 +13,7 @@
       <div><dt>Customer</dt><dd>{{ order.customer.full_name if order.customer else "—" }}</dd></div>
       <div><dt>Phone</dt><dd>{{ order.customer.phone if order.customer else "—" }}{% if order.alt_phone %} · Also: {{ order.alt_phone }}{% endif %}</dd></div>
       <div><dt>Address</dt><dd>{{ order.customer.address if order.customer else "—" }}</dd></div>
+      <div><dt>Placed</dt><dd>{{ order.created_at|placed_when }}</dd></div>
       <div><dt>Delivery</dt><dd>{{ order.delivery_date|delivery_label(lang) }}</dd></div>
       {% set payment = payment_label(order.payment_method, order.payment_other) %}
       {% if payment %}<div><dt>Payment</dt><dd>{{ payment }}</dd></div>{% endif %}
