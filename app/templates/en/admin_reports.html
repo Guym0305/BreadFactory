@@ -5,14 +5,22 @@
 {% block content %}
   <section class="shell confirm admin-desk">
     <p class="kicker">Admin</p>
+    <p class="no-print"><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
     <h1>Reports</h1>
+    <nav class="report-tabs" aria-label="Work lists">
+      <a href="{{ href_bake }}" {% if report.tab == 'bake' %}aria-current="page"{% endif %}>Baking list</a>
+      <a href="{{ href_bags }}" {% if report.tab == 'bags' %}aria-current="page"{% endif %}>Bag list</a>
+      <a href="{{ href_route }}" {% if report.tab == 'route' %}aria-current="page"{% endif %}>Delivery list</a>
+    </nav>
     <nav class="report-tabs" aria-label="Reports">
       <a href="{{ href_revenue }}" {% if report.tab == 'revenue' %}aria-current="page"{% endif %}>Revenue</a>
       <a href="{{ href_products }}" {% if report.tab == 'products' %}aria-current="page"{% endif %}>Sales by product</a>
       <a href="{{ href_customers }}" {% if report.tab == 'customers' %}aria-current="page"{% endif %}>Customers</a>
     </nav>
 
-    {% if report.tab != 'customers' %}
+    {% if report.tab in ['bake', 'bags', 'route'] %}
+      {% include "en/admin_work_lists.html" %}
+    {% elif report.tab != 'customers' %}
       <form class="admin-filter report-range" method="get" action="/admin/reports">
         <input type="hidden" name="lang" value="en">
         <input type="hidden" name="tab" value="{{ report.tab }}">
@@ -207,7 +215,7 @@
       {% endif %}
     {% endif %}
 
-    <p><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
+    <p class="no-print"><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
   </section>
   <script>
     (function () {

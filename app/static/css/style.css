@@ -1433,6 +1433,108 @@ button.text-button {
   vertical-align: top;
 }
 
+.work-kind {
+  margin: 1.4rem 0 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.work-card {
+  margin: 0 0 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-clay);
+}
+
+.work-card.is-done {
+  opacity: 0.62;
+}
+
+.work-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+}
+
+.mark-box {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1.5px solid #222;
+  background: #fff;
+  flex: 0 0 auto;
+}
+
+.mark-cell {
+  width: 2rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.route-sheet {
+  font-size: 0.92rem;
+}
+
+.route-sheet th,
+.route-sheet td {
+  padding: 0.35rem 0.4rem;
+  vertical-align: middle;
+}
+
+.route-sheet .delivery-city th {
+  padding-block: 0.3rem;
+  font-size: 0.95rem;
+}
+
+.route-cold {
+  white-space: normal;
+  min-width: 7.5rem;
+}
+
+.route-cold div + div {
+  margin-top: 0.15rem;
+}
+
+.work-card-head .guest-button {
+  width: auto;
+  min-width: 12rem;
+}
+
+.work-card p {
+  margin: 0.35rem 0 0;
+}
+
+.work-label {
+  margin-top: 0.7rem;
+  font-weight: 500;
+}
+
+.work-lines {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-lines li {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.2rem 0;
+}
+
+.work-lines li span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.work-card .work-notes {
+  margin: 1.05rem 0 0;
+  color: var(--color-error);
+  font-size: 0.88rem;
+}
+
 .report-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1812,10 +1914,43 @@ button.text-button {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+
   .site-header,
   .site-footer,
-  .no-print {
+  .no-print,
+  .report-tabs,
+  .kicker {
     display: none !important;
+  }
+
+  .route-sheet {
+    font-size: 9pt;
+  }
+
+  .route-sheet th,
+  .route-sheet td {
+    padding: 0.18rem 0.28rem;
+    border-color: #222;
+  }
+
+  .route-sheet .mark-box,
+  .work-card .mark-box {
+    width: 0.42cm;
+    height: 0.42cm;
+  }
+
+  .admin-desk h1,
+  .admin-desk h2 {
+    margin: 0 0 0.25rem;
+    font-size: 14pt;
+  }
+
+  .admin-desk .lede {
+    margin: 0 0 0.35rem;
   }
 
   body,

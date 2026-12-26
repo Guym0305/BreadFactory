@@ -118,6 +118,8 @@ class Order(Base):
     payment_other = Column(String(120), nullable=True)
     payment_url = Column(String(512), nullable=True)
     alt_phone = Column(String(20), nullable=True)
+    bags_packed = Column(Boolean, nullable=False, default=False)
+    delivery_done = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=utcnow)
 
     customer = relationship("Customer", back_populates="orders")

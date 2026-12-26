@@ -475,6 +475,60 @@ def packing_totals(orders: list[Order], lang: str | None = None) -> list[dict[st
     return rows
 
 
+def bake_groups(totals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Split the bake totals into room temperature, chilled, and frozen."""
+    groups = (
+        ("room", [row for row in totals if not row["frozen"] and not row["chilled"]]),
+        ("chilled", [row for row in totals if row["chilled"]]),
+        ("frozen", [row for row in totals if row["frozen"]]),
+    )
+    return [{"kind": kind, "rows": rows} for kind, rows in groups if rows]
+
+
+def bag_groups(orders: list[Order], lang: str | None = None) -> list[dict[str, Any]]:
+    """One bag per order, grouped by the delivery route, split by storage."""
+    groups = delivery_sheet(orders, lang)
+    for group in groups:
+        for row in group["rows"]:
+            lines = row["lines"]
+            row["room"] = [item for item in lines if not _needs_cold(item.product)]
+            row["chilled"] = [
+                item for item in lines if item.product is not None and item.product.is_chilled and not item.product.is_frozen
+            ]
+            row["frozen"] = [item for item in lines if item.product is not None and item.product.is_frozen]
+            row["packed"] = bool(row["order"].bags_packed)
+            row["notes"] = (row["order"].notes or "").strip()
+    return groups
+
+
+def delivery_run(orders: list[Order], lang: str | None = None) -> list[dict[str, Any]]:
+    """Delivery stops in the printed route order, with chilled and frozen counts."""
+    groups = delivery_sheet(orders, lang)
+    for group in groups:
+        for row in group["rows"]:
+            lines = row["lines"]
+            row["chilled"] = [
+                item
+                for item in lines
+                if item.product is not None and item.product.is_chilled and not item.product.is_frozen
+            ]
+            row["frozen"] = [item for item in lines if item.product is not None and item.product.is_frozen]
+            row["done"] = bool(row["order"].delivery_done)
+            row["notes"] = (row["order"].notes or "").strip()
+            fields = address_form_fields(row["order"].customer.address if row["order"].customer is not None else "")
+            row["pickup"] = fields.get("fulfillment") == "pickup"
+    return groups
+
+
+def set_work_flag(db: Session, order_id: int, field: str, value: bool) -> Order:
+    if field not in {"bags_packed", "delivery_done"}:
+        raise CheckoutError(t("order_not_found"), status_code=404)
+    order = get_admin_order(db, order_id)
+    setattr(order, field, value)
+    db.commit()
+    return order
+
+
 def delivery_dates(db: Session) -> list[date]:
     coming = cycle_for("coming")[1]
     nxt = cycle_for("next")[1]
@@ -493,3 +547,19 @@ def product_label(product: Product | None, lang: str) -> str:
     if lang == "he":
         return product.name_he or product.name_en or product.name
     return product.name_en or product.name_he or product.name
+
+
+def cold_short_name(product: Product | None, lang: str | None = None) -> str:
+    """Short delivery-list name for a chilled or frozen product, at most two words."""
+    chosen = lang or get_lang()
+    if product is None:
+        return "—"
+    blob = " ".join(part for part in (product.name_he, product.name_en, product.name) if part).casefold()
+    if "פיצה" in blob or "pizza" in blob:
+        return "פיצה" if chosen == "he" else "Pizza"
+    if "חאצפורי" in blob or "חצאפורי" in blob or "khachapuri" in blob:
+        return "חאצפורי" if chosen == "he" else "Khachapuri"
+    if "גזר" in blob or "carrot" in blob:
+        return "עוגת גזר" if chosen == "he" else "Carrot cake"
+    words = product_label(product, chosen).replace("-", " ").split()
+    return " ".join(words[:2]) if words else product_label(product, chosen)

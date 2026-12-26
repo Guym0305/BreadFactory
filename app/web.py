@@ -13,10 +13,14 @@ from app.security import assert_same_origin
 from app.seed import sort_catalog
 from app.services.admin import (
     delete_user,
+    bag_groups,
+    bake_groups,
     delivery_dates,
     delivery_orders,
+    delivery_run,
     delivery_sheet,
     packing_totals,
+    set_work_flag,
     create_product,
     get_admin_order,
     get_admin_product,
@@ -1386,6 +1390,8 @@ def admin_reports(
     if redirect is not None:
         return redirect
     lang = get_lang()
+    if tab in {"bake", "bags", "route"}:
+        return _work_list_page(request, db, user, tab, request.query_params.get("date"))
     product_id = int(product) if product and product.isdigit() else None
     report = build_report(
         db,
@@ -1412,8 +1418,70 @@ def admin_reports(
             "href_who_all": _report_href(lang, "customers", report, who="all"),
             "href_who_regular": _report_href(lang, "customers", report, who="regular"),
             "href_who_lapsed": _report_href(lang, "customers", report, who="lapsed"),
+            "href_bake": _work_href(lang, "bake", None),
+            "href_bags": _work_href(lang, "bags", None),
+            "href_route": _work_href(lang, "route", None),
         },
     )
+
+
+def _work_href(lang: str, tab: str, day: date | None) -> str:
+    params = {"lang": lang, "tab": tab}
+    if day is not None:
+        params["date"] = day.isoformat()
+    return "/admin/reports?" + urlencode(params)
+
+
+def _work_list_page(request: Request, db: Session, user, tab: str, delivery_date: str | None):
+    lang = get_lang()
+    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    orders = delivery_orders(db, selected)
+    totals = packing_totals(orders, lang)
+    groups = bag_groups(orders, lang) if tab == "bags" else delivery_run(orders, lang) if tab == "route" else []
+    return render(
+        request,
+        "admin_reports.html",
+        {
+            "current_user": user,
+            "report": {"tab": tab},
+            "work_date": selected,
+            "work_dates": delivery_dates(db),
+            "bake_groups": bake_groups(totals),
+            "piece_count": sum(row["quantity"] for row in totals),
+            "work_groups": groups,
+            "order_count": sum(len(group["rows"]) for group in groups),
+            "href_revenue": f"/admin/reports?lang={lang}&tab=revenue",
+            "href_products": f"/admin/reports?lang={lang}&tab=products",
+            "href_customers": f"/admin/reports?lang={lang}&tab=customers",
+            "href_bake": _work_href(lang, "bake", selected),
+            "href_bags": _work_href(lang, "bags", selected),
+            "href_route": _work_href(lang, "route", selected),
+            "href_sort_qty": f"/admin/reports?lang={lang}&tab=products",
+            "href_sort_revenue": f"/admin/reports?lang={lang}&tab=products&sort=revenue",
+            "href_who_all": f"/admin/reports?lang={lang}&tab=customers",
+            "href_who_regular": f"/admin/reports?lang={lang}&tab=customers&who=regular",
+            "href_who_lapsed": f"/admin/reports?lang={lang}&tab=customers&who=lapsed",
+        },
+    )
+
+
+@router.post("/admin/reports/mark")
+async def admin_mark_work(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    resolve_lang(request)
+    user, redirect = _require_admin(request, db)
+    if redirect is not None:
+        return redirect
+    try:
+        assert_same_origin(request)
+        order_id = int(str(form.get("order_id") or "0"))
+        field = str(form.get("field") or "")
+        tab = "bags" if field == "bags_packed" else "route"
+        set_work_flag(db, order_id, field, str(form.get("done") or "") == "1")
+    except (CheckoutError, ValueError):
+        tab = "bags"
+    day = _parse_date(str(form.get("date") or ""))
+    return RedirectResponse(_work_href(get_lang(), tab, day), status_code=303)
 
 
 @router.get("/admin/delivery-list")
@@ -1426,25 +1494,8 @@ def admin_delivery_list(
     user, redirect = _require_admin(request, db)
     if redirect is not None:
         return redirect
-    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
-    orders = delivery_orders(db, selected)
-    sheet = delivery_sheet(orders)
-    totals = packing_totals(orders)
-    return render(
-        request,
-        "admin_delivery.html",
-        {
-            "current_user": user,
-            "orders": orders,
-            "sheet": sheet,
-            "totals": totals,
-            "order_count": sum(len(group["rows"]) for group in sheet),
-            "selected_date": selected,
-            "dates": delivery_dates(db),
-            "product_label": product_label,
-            "status_value": _status_value,
-        },
-    )
+    selected = _parse_date(delivery_date)
+    return RedirectResponse(_work_href(get_lang(), "route", selected), status_code=303)
 
 
 def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | None = None, refreshed: bool = False) -> dict:
@@ -1589,20 +1640,8 @@ def admin_packing_list(
     user, redirect = _require_admin(request, db)
     if redirect is not None:
         return redirect
-    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
-    orders = delivery_orders(db, selected)
-    totals = packing_totals(orders)
-    return render(
-        request,
-        "admin_packing.html",
-        {
-            "current_user": user,
-            "totals": totals,
-            "piece_count": sum(row["quantity"] for row in totals),
-            "selected_date": selected,
-            "dates": delivery_dates(db),
-        },
-    )
+    selected = _parse_date(delivery_date)
+    return RedirectResponse(_work_href(get_lang(), "bake", selected), status_code=303)
 
 
 @router.get("/cart")

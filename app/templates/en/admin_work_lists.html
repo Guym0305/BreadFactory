@@ -1,0 +1,127 @@
+<form class="admin-filter no-print" method="get" action="/admin/reports">
+  <input type="hidden" name="lang" value="en">
+  <input type="hidden" name="tab" value="{{ report.tab }}">
+  <label>
+    <span>Delivery date</span>
+    <select name="date" onchange="this.form.submit()">
+      {% for day in work_dates %}
+        <option value="{{ day.isoformat() }}" {% if work_date == day %}selected{% endif %}>{{ day|delivery_label(lang) }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>
+<p class="no-print"><button type="button" class="pay-button print-list" onclick="window.print()">Print this list</button></p>
+
+{% if report.tab == 'bake' %}
+  <h2>Baking list</h2>
+  <p class="lede">{{ work_date|delivery_label(lang) }} · {{ piece_count }} pieces</p>
+  {% if bake_groups %}
+    {% for group in bake_groups %}
+      {% if group.kind != 'room' %}
+        <h3 class="work-kind">{% if group.kind == 'frozen' %}Frozen{% else %}Chilled{% endif %}</h3>
+      {% endif %}
+      <ul class="packing-list">
+        {% for row in group.rows %}
+          <li>
+            <span class="packing-name">{{ row.name }}</span>
+            <span class="packing-count">{{ row.quantity }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  {% else %}
+    <p>No orders for this delivery date.</p>
+  {% endif %}
+{% elif report.tab == 'bags' %}
+  <h2>Bag list</h2>
+  <p class="lede">{{ work_date|delivery_label(lang) }} · {{ order_count }} orders</p>
+  {% if work_groups %}
+    {% for group in work_groups %}
+      <h3 class="work-kind">{{ group.city }}</h3>
+      {% for row in group.rows %}
+        <article class="work-card">
+          <header class="work-card-head">
+            <span class="mark-box" aria-hidden="true"></span>
+            <strong>{{ row.name }}</strong>
+          </header>
+          {% if row.room %}
+            <ul class="work-lines">
+              {% for item in row.room %}
+                <li>{{ line_title(item.product, item.variant, lang) }} <span>{{ item.quantity }}</span></li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% for kind, lines, label in [('chilled', row.chilled, 'Chilled'), ('frozen', row.frozen, 'Frozen')] %}
+            {% if lines %}
+              <p class="work-label">{{ label }}</p>
+              <ul class="work-lines">
+                {% for item in lines %}
+                  <li>{{ line_title(item.product, item.variant, lang) }} <span>{{ item.quantity }}</span></li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          {% endfor %}
+          {% if row.notes %}<p class="work-notes">Notes: {{ row.notes }}</p>{% endif %}
+        </article>
+      {% endfor %}
+    {% endfor %}
+  {% else %}
+    <p>No orders for this delivery date.</p>
+  {% endif %}
+{% else %}
+  <h2>Delivery list</h2>
+  <p class="lede">{{ work_date|delivery_label(lang) }} · {{ order_count }} orders</p>
+  {% if work_groups %}
+    <div class="admin-table-wrap">
+      <table class="delivery-sheet route-sheet">
+        <thead>
+          <tr>
+            <th class="mark-cell"><span class="visually-hidden">Mark</span></th>
+            <th>Name</th>
+            <th>Address</th>
+            <th>Phone</th>
+            <th>Chilled</th>
+            <th>Frozen</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in work_groups %}
+            <tr class="delivery-city">
+              <th colspan="7">{{ group.city }}</th>
+            </tr>
+            {% for row in group.rows %}
+              <tr>
+                <td class="mark-cell"><span class="mark-box" aria-hidden="true"></span></td>
+                <td>{{ row.name }}</td>
+                <td>{% if row.pickup %}Pickup · {% endif %}{{ row.address }}</td>
+                <td class="delivery-phone">{{ row.phone }}{% if row.alt_phone %}<br>also {{ row.alt_phone }}{% endif %}</td>
+                <td class="route-cold">
+                  {% if row.chilled %}
+                    {% for item in row.chilled %}
+                      <div>{{ cold_short_name(item.product, lang) }} {{ item.quantity }}</div>
+                    {% endfor %}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td class="route-cold">
+                  {% if row.frozen %}
+                    {% for item in row.frozen %}
+                      <div>{{ cold_short_name(item.product, lang) }} {{ item.quantity }}</div>
+                    {% endfor %}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>{{ row.notes or "—" }}</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>No orders for this delivery date.</p>
+  {% endif %}
+{% endif %}
