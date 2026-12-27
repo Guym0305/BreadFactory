@@ -8,12 +8,15 @@
     <p class="no-print"><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
     <h1>Reports and work lists</h1>
 
+    {% if report.tab in ['bake', 'bags', 'route', 'revenue', 'products'] %}
+      {% include "partials/admin_delivery_picker.html" %}
+    {% endif %}
+
     {% include "partials/admin_report_menu.html" %}
 
     {% if report.tab == 'menu' %}
-      <p class="admin-muted">Choose a report or work list from the menu above.</p>
+      <p class="admin-muted">Choose a report or work list from the menu below.</p>
     {% elif report.tab in ['bake', 'bags', 'route'] %}
-      {% include "partials/admin_delivery_picker.html" %}
       {% include "en/admin_work_lists.html" %}
     {% elif report.tab == 'customers' %}
       <p class="admin-muted">Non-cancelled orders whose delivery date has already passed. Guest orders are grouped by phone.</p>
@@ -57,7 +60,6 @@
         <p>No matching customers.</p>
       {% endif %}
     {% else %}
-      {% include "partials/admin_delivery_picker.html" %}
       <p class="admin-muted">Non-cancelled orders for the selected delivery dates. Revenue uses the amount saved on the order.</p>
 
       {% if report.needs_delivery_dates %}

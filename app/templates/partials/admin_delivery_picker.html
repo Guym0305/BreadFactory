@@ -6,6 +6,7 @@
   data-delivery-picker-form
   data-picker-empty="{% if lang == 'he' %}בחרו תאריכים{% else %}Choose dates{% endif %}"
   data-picker-many="{% if lang == 'he' %}תאריכים נבחרו{% else %}dates selected{% endif %}"
+  data-picker-done-label="{% if lang == 'he' %}סיום{% else %}Done{% endif %}"
 >
   <input type="hidden" name="lang" value="{{ lang }}">
   <input type="hidden" name="tab" value="{{ report.tab }}">
@@ -18,52 +19,69 @@
     <label class="delivery-picker-label">
       <span>{% if lang == 'he' %}תאריכי משלוח{% else %}Delivery dates{% endif %}</span>
     </label>
-    <button
-      type="button"
-      class="delivery-picker-toggle"
-      data-picker-toggle
-      aria-expanded="false"
-      aria-haspopup="listbox"
-    >
-      <span data-picker-summary>
-        {% if selected_delivery_days|length == 0 %}
-          {% if lang == 'he' %}בחרו תאריכים{% else %}Choose dates{% endif %}
-        {% elif selected_delivery_days|length == 1 %}
-          {{ selected_delivery_days[0]|delivery_label(lang) }}
-        {% else %}
-          {% if lang == 'he' %}{{ selected_delivery_days|length }} תאריכים נבחרו{% else %}{{ selected_delivery_days|length }} dates selected{% endif %}
-        {% endif %}
-      </span>
-    </button>
-    <div class="delivery-picker-backdrop" data-picker-backdrop hidden aria-hidden="true"></div>
-    <div class="delivery-picker-panel" data-picker-panel hidden role="listbox">
-      {% for day in work_dates %}
-        <label class="delivery-picker-option">
-          <input
-            type="checkbox"
-            name="date"
-            value="{{ day.isoformat() }}"
-            {% if day in selected_delivery_days %}checked{% endif %}
-            data-picker-option
-          >
-          <span class="delivery-picker-check" aria-hidden="true"></span>
-          <span class="delivery-picker-text">{{ day|delivery_label(lang) }}</span>
-        </label>
-      {% endfor %}
+    <div class="delivery-picker-row">
+      <button
+        type="button"
+        class="delivery-picker-toggle"
+        data-picker-toggle
+        aria-expanded="false"
+        aria-haspopup="dialog"
+        aria-controls="delivery-picker-dialog-{{ report.tab }}"
+      >
+        <span data-picker-summary>
+          {% if selected_delivery_days|length == 0 %}
+            {% if lang == 'he' %}בחרו תאריכים{% else %}Choose dates{% endif %}
+          {% elif selected_delivery_days|length == 1 %}
+            {{ selected_delivery_days[0]|delivery_label(lang) }}
+          {% else %}
+            {% if lang == 'he' %}{{ selected_delivery_days|length }} תאריכים נבחרו{% else %}{{ selected_delivery_days|length }} dates selected{% endif %}
+          {% endif %}
+        </span>
+      </button>
+      <button class="pay-button print-list" type="submit">{% if lang == 'he' %}הצגה{% else %}Show{% endif %}</button>
     </div>
-    <button class="pay-button print-list" type="submit">{% if lang == 'he' %}הצגה{% else %}Show{% endif %}</button>
+
+    <dialog
+      class="delivery-picker-dialog"
+      id="delivery-picker-dialog-{{ report.tab }}"
+      data-picker-dialog
+      aria-labelledby="delivery-picker-title-{{ report.tab }}"
+    >
+      <h2 class="delivery-picker-dialog-title" id="delivery-picker-title-{{ report.tab }}">
+        {% if lang == 'he' %}תאריכי משלוח{% else %}Delivery dates{% endif %}
+      </h2>
+      <div class="delivery-picker-panel" role="listbox">
+        {% for day in work_dates %}
+          <label class="delivery-picker-option">
+            <input
+              type="checkbox"
+              name="date"
+              value="{{ day.isoformat() }}"
+              {% if day in selected_delivery_days %}checked{% endif %}
+              data-picker-option
+            >
+            <span class="delivery-picker-check" aria-hidden="true"></span>
+            <span class="delivery-picker-text">{{ day|delivery_label(lang) }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      <div class="delivery-picker-dialog-actions">
+        <button type="button" class="pay-button" data-picker-done>
+          {% if lang == 'he' %}סיום{% else %}Done{% endif %}
+        </button>
+      </div>
+    </dialog>
   </div>
 </form>
 <script>
   (function () {
     document.querySelectorAll("[data-delivery-picker-form]").forEach(function (form) {
-      var root = form.querySelector("[data-delivery-picker]");
       var toggle = form.querySelector("[data-picker-toggle]");
-      var panel = form.querySelector("[data-picker-panel]");
-      var backdrop = form.querySelector("[data-picker-backdrop]");
+      var dialog = form.querySelector("[data-picker-dialog]");
+      var done = form.querySelector("[data-picker-done]");
       var summary = form.querySelector("[data-picker-summary]");
       var options = form.querySelectorAll("[data-picker-option]");
-      if (!toggle || !panel || !summary) return;
+      if (!toggle || !dialog || !summary) return;
 
       var chooseText = form.dataset.pickerEmpty || "Choose dates";
       var manyWord = form.dataset.pickerMany || "dates selected";
@@ -85,38 +103,56 @@
         }
       }
 
-      function setOpen(open) {
-        panel.hidden = !open;
-        if (backdrop) {
-          backdrop.hidden = !open;
-        }
+      function setExpanded(open) {
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
       }
 
+      function openPicker() {
+        if (typeof dialog.showModal === "function") {
+          if (!dialog.open) {
+            dialog.showModal();
+          }
+        } else {
+          dialog.setAttribute("open", "open");
+        }
+        setExpanded(true);
+      }
+
+      function closePicker() {
+        if (dialog.open && typeof dialog.close === "function") {
+          dialog.close();
+        } else {
+          dialog.removeAttribute("open");
+        }
+        setExpanded(false);
+      }
+
       toggle.addEventListener("click", function () {
-        setOpen(panel.hidden);
+        if (dialog.open || dialog.hasAttribute("open")) {
+          closePicker();
+        } else {
+          openPicker();
+        }
       });
 
-      if (backdrop) {
-        backdrop.addEventListener("click", function () {
-          setOpen(false);
-        });
+      if (done) {
+        done.addEventListener("click", closePicker);
       }
+
+      dialog.addEventListener("close", function () {
+        setExpanded(false);
+      });
+
+      dialog.addEventListener("cancel", function (event) {
+        event.preventDefault();
+        closePicker();
+      });
 
       options.forEach(function (input) {
         input.addEventListener("change", refreshSummary);
       });
 
-      form.addEventListener("submit", function () {
-        setOpen(false);
-      });
-
-      document.addEventListener("click", function (event) {
-        if (panel.hidden || !root) return;
-        if (!root.contains(event.target)) {
-          setOpen(false);
-        }
-      });
+      form.addEventListener("submit", closePicker);
     });
   })();
 </script>

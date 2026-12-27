@@ -8,12 +8,15 @@
     <p class="no-print"><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
     <h1>דוחות ורשימות עבודה</h1>
 
+    {% if report.tab in ['bake', 'bags', 'route', 'revenue', 'products'] %}
+      {% include "partials/admin_delivery_picker.html" %}
+    {% endif %}
+
     {% include "partials/admin_report_menu.html" %}
 
     {% if report.tab == 'menu' %}
-      <p class="admin-muted">בחרו דוח או רשימה מהרשימה למעלה.</p>
+      <p class="admin-muted">בחרו דוח או רשימה מהרשימה למטה.</p>
     {% elif report.tab in ['bake', 'bags', 'route'] %}
-      {% include "partials/admin_delivery_picker.html" %}
       {% include "he/admin_work_lists.html" %}
     {% elif report.tab == 'customers' %}
       <p class="admin-muted">לפי הזמנות שלא בוטלו ושתאריך המשלוח שלהן כבר הגיע. אורחים מקובצים לפי טלפון.</p>
@@ -57,7 +60,6 @@
         <p>אין לקוחות מתאימים.</p>
       {% endif %}
     {% else %}
-      {% include "partials/admin_delivery_picker.html" %}
       <p class="admin-muted">הזמנות שלא בוטלו לתאריכי המשלוח שנבחרו. הכנסות לפי הסכום שנשמר בהזמנה.</p>
 
       {% if report.needs_delivery_dates %}
