@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#FDFBF7">
     <title>{% block title %}לחם בהר | לחמי מחמצת בעבודת יד – הזמנה למשלוח שישי{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}לחם בהר – לחמי מחמצת בעבודת יד, חלות, מאפים ועוגות. מזמינים עד יום רביעי ב־20:00 ומקבלים במשלוח או באיסוף ביום שישי 8:00–12:00 במבשרת ציון, הר אדר, נווה אילן והיישובים הסמוכים.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}לחם בהר – לחמי מחמצת בעבודת יד, חלות, מאפים ועוגות. מזמינים עד יום רביעי ב־20:00 ומקבלים במשלוח או באיסוף ביום שישי 11:00–13:00 במבשרת ציון, הר אדר, נווה אילן והיישובים הסמוכים.{% endblock %}">
     {% set seo_path = request.url.path %}
     {% block robots %}
     {% if request.url.path.startswith('/admin') or request.url.path in ['/cart', '/login', '/account', '/orders'] %}
@@ -24,7 +24,7 @@
     <meta property="og:locale" content="he_IL">
     <meta property="og:site_name" content="לחם בהר">
     <meta property="og:title" content="{% block og_title %}לחם בהר | לחמי מחמצת בעבודת יד{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}נאפים באהבה, מגיעים אליכם בשישי. הזמנות עד יום רביעי ב־20:00, משלוח או איסוף ביום שישי 8:00–12:00.{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}נאפים באהבה, מגיעים אליכם בשישי. הזמנות עד יום רביעי ב־20:00, משלוח או איסוף ביום שישי 11:00–13:00.{% endblock %}">
     <meta property="og:url" content="{{ page_url(seo_path, lang='he') }}">
     <meta property="og:image" content="{{ site_origin() }}/static/images/hero-loaf.jpg">
     <meta name="twitter:card" content="summary_large_image">
@@ -87,7 +87,7 @@
     </main>
     <footer class="site-footer shell">
       <p><span class="brand-inline">לחם בהר</span> · נאפה לפי הזמנה · טלפון <a href="tel:+972584601642">058-460-1642</a> · <a href="https://www.instagram.com/lehem.bahar/" rel="noopener noreferrer">אינסטגרם</a></p>
-      <p class="footer-meta">הזמנה עד יום רביעי ב־20:00 · משלוח או איסוף ביום שישי 8:00–12:00</p>
+      <p class="footer-meta">הזמנה עד יום רביעי ב־20:00 · משלוח או איסוף ביום שישי 11:00–13:00</p>
       <p class="footer-meta">משלוח לישובים: {% for place in delivery_localities %}{{ place.he }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
       <p class="footer-meta"><a href="/privacy" {% if request.url.path == '/privacy' %}aria-current="page"{% endif %}>מדיניות פרטיות</a></p>
     </footer>

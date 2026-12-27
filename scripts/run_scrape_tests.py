@@ -1042,7 +1042,7 @@ def main() -> int:
         slot = (slots or [{}])[0]
         record(
             "API-02",
-            slots_api.status_code == 200 and slot.get("window") == "8:00–12:00" and isinstance(slot.get("capacity"), int) and isinstance(slot.get("remaining"), int),
+            slots_api.status_code == 200 and slot.get("window") == "11:00–13:00" and isinstance(slot.get("capacity"), int) and isinstance(slot.get("remaining"), int),
             f"slots={slots}",
         )
         next_slots_resp, next_slots = load_json(customer, "/api/v1/slots?week=next&lang=he")
@@ -1209,7 +1209,7 @@ def main() -> int:
             all(cart_after.select_one(f"[name={name}]") and (cart_after.select_one(f"[name={name}]").get("value") or cart_after.select_one(f"[name={name}]").get_text()) for name in ("full_name", "phone", "email")),
             "signed-in cart contact fields checked",
         )
-        record("CRT-02", "8:00" in cart_after.get_text() and "בבית" in cart_after.get_text(), "cart delivery banner checked")
+        record("CRT-02", "11:00" in cart_after.get_text() and "בבית" in cart_after.get_text(), "cart delivery banner checked")
         record("BUS-09", "המשלוח והאיסוף ללא עלות" in cart_after.get_text(), "free delivery note checked")
         record("BUS-10", cart_after.select_one("input[name*=card], input[autocomplete=cc-number]") is None, "no card inputs on checkout form")
         record("CRT-23", "Your cart" in get(customer, "/cart?lang=en").text and "Place order" in get(customer, "/cart?lang=en").text, "English cart labels checked")

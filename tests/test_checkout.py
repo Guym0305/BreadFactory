@@ -291,7 +291,7 @@ def main() -> None:
         from app.services.slots import missed_deadline_notice
 
         expect("someone needs to be home" in cart_page.text, "home note missing from the cart")
-        expect("8:00–12:00" in cart_page.text, "delivery hours missing from the cart")
+        expect("11:00–13:00" in cart_page.text, "delivery hours missing from the cart")
         expect("Following Friday" not in cart_page.text, "following Friday should not be offered")
         if missed_deadline_notice():
             expect("Next Friday" in cart_page.text, "closed week should name next Friday")

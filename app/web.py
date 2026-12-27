@@ -1887,9 +1887,9 @@ def _progress_key(order) -> str:
         return "cancelled"
     delivery = order.delivery_date
     if delivery.tzinfo is None:
-        done_at = delivery.replace(hour=12, minute=0, second=0, microsecond=0, tzinfo=BAKERY_TZ)
+        done_at = delivery.replace(hour=13, minute=0, second=0, microsecond=0, tzinfo=BAKERY_TZ)
     else:
-        done_at = delivery.astimezone(BAKERY_TZ).replace(hour=12, minute=0, second=0, microsecond=0)
+        done_at = delivery.astimezone(BAKERY_TZ).replace(hour=13, minute=0, second=0, microsecond=0)
     if bakery_now() >= done_at:
         return "completed"
     return "received"

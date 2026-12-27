@@ -276,7 +276,7 @@ There is no guest-login button on the live login page. Test runs do not use gues
 
 - Hero CTA `a.pay-button[href="#the-bake"]` `למבחר השבוע`
 - Delivery banner with the open Friday date
-- Two schedule cards: order-by Wednesday 20:00, delivery Friday 8:00–12:00
+- Two schedule cards: order-by Wednesday 20:00, delivery Friday 11:00–13:00
 - One `article.loaf#loaf-{id}` per active product
 - Each available product: `form.add-cart[action="/cart/add"]` with hidden `lang`, `delivery_date`, `product_id`, `next`
 - Qty: `button.step[data-dir="-1"]`, `input.qty-input[name=quantity]`, `button.step[data-dir="1"]`
@@ -340,7 +340,7 @@ Options: Instagram `https://www.instagram.com/lehem.bahar/`, phone link, CTA `ל
 | --- | --- | --- |
 | CRT-01 | Signed-in customer GET `/cart?lang=he` with empty cart | `הסל ריק.`; CTA to `/#the-bake` |
 | CRT-01b | New session GET `/cart?lang=he` | Redirect to login |
-| CRT-02 | Delivery banner | Friday date and 8:00–12:00; note about someone being home |
+| CRT-02 | Delivery banner | Friday date and 11:00–13:00; note about someone being home |
 | CRT-03 | Empty cart | No checkout form |
 
 ### 7.2 Filled cart options
@@ -414,7 +414,7 @@ Requires a customer session.
 | HIS-01 | Anonymous GET | Login with `next=/orders` |
 | HIS-02 | New customer, no orders | `אין הזמנות עדיין.` and link to shop |
 | HIS-03 | After a QA order | Card with order number, placed date, delivery date, progress, lines, total |
-| HIS-04 | Progress before Friday 12:00 | `התקבל ובטיפול` |
+| HIS-04 | Progress before Friday 13:00 | `התקבל ובטיפול` |
 | HIS-05 | Cancelled order | Progress `בוטל` |
 | HIS-06 | POST reorder | Redirect `/cart?reordered=1`; items back in cart |
 | HIS-08 | Reorder another customer’s number | 404 |
@@ -633,7 +633,7 @@ Note: the 5 December bar was labelled `שבת, 5 בדצמבר`. Confirm whether 
 | ID | Request | Expected |
 | --- | --- | --- |
 | API-01 | GET `/api/v1/products` | JSON list; only `is_active=true`; shop ids match |
-| API-02 | GET `/api/v1/slots?lang=he` | One coming Friday; `window` `8:00–12:00`; capacity/remaining integers |
+| API-02 | GET `/api/v1/slots?lang=he` | One coming Friday; `window` `11:00–13:00`; capacity/remaining integers |
 | API-03 | GET `/api/v1/slots?week=next` | Following cycle if the app exposes it |
 | API-04 | GET `/catalog-image/{id}` for product 23 | Image bytes, 200 |
 
