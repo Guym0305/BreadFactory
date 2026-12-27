@@ -12,7 +12,7 @@ PAYMENT_METHODS = ("bit", "paybox", "bank_transfer", "cash", "other")
 
 class OrderLineIn(BaseModel):
     product_id: int
-    quantity: int = Field(gt=0, le=30)
+    quantity: int = Field(gt=0, le=99)
     variant: str | None = None
 
     @field_validator("variant")

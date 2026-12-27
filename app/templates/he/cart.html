@@ -28,7 +28,7 @@
     {% endif %}
 
     {% if lines %}
-    <form class="order-form" action="/checkout" method="post" data-remaining="{{ slot.remaining if slot else 0 }}" data-one-loaf="יחידה אחת" data-many-loaves="{n} יחידות" data-choose-loaf="בחרו לפחות יחידה אחת." data-choose-payment="בחרו איך תשלמו." data-enter-payment-other="הזינו איך תשלמו." data-delivery-label="משלוח" data-pickup-label="איסוף עצמי" data-product-limit="ניתן להזמין עד {n} יחידות מהפריט הזה למשלוח הזה.">
+    <form class="order-form" action="/checkout" method="post" data-remaining="{{ slot.remaining if slot else 0 }}" data-one-loaf="יחידה אחת" data-many-loaves="{n} יחידות" data-choose-loaf="בחרו לפחות יחידה אחת." data-choose-payment="בחרו איך תשלמו." data-enter-payment-other="הזינו איך תשלמו." data-delivery-label="משלוח" data-pickup-label="איסוף עצמי">
       <button class="pay-button cart-default-submit" type="submit" tabindex="-1" aria-hidden="true">שליחת הזמנה</button>
       <input type="hidden" name="lang" value="he">
       <input type="hidden" name="delivery_date" value="{{ slot.date if slot else delivery_date }}">

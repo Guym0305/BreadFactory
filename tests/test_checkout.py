@@ -257,7 +257,7 @@ def main() -> None:
         )
         expect(bulk_add.status_code == 400, "bulk add above per-delivery limit was accepted")
         expect("nothing was added to your cart" in bulk_add.text.lower(), "bulk limit message missing")
-        expect("2 units" in bulk_add.text.lower(), "bulk limit should mention allowed units")
+        expect("2 units" not in bulk_add.text.lower(), "bulk limit should not tell the customer how many remain")
         bulk_cleanup = SessionLocal()
         try:
             cookie_row = bulk_cleanup.query(Product).filter(Product.id == cookie_id).one()

@@ -137,6 +137,18 @@
         if (direction > 0 && countsToward(input) && counted() >= remaining) {
           return;
         }
+        if (direction > 0) {
+          const productId = input.dataset.productId;
+          const maxTotal = Number(input.dataset.maxTotal);
+          if (productId && !Number.isNaN(maxTotal)) {
+            const total = inputs
+              .filter((other) => other.dataset.productId === productId)
+              .reduce((sum, other) => sum + valueOf(other), 0);
+            if (total >= maxTotal) {
+              return;
+            }
+          }
+        }
         input.value = String(next);
         render();
       });
@@ -218,11 +230,7 @@
       const over = overProductLimit();
       if (over) {
         event.preventDefault();
-        showFormMessage(
-          form.dataset.productLimit
-            ? form.dataset.productLimit.replace("{n}", String(over.maxTotal))
-            : `You can order at most ${over.maxTotal} of this item for this delivery.`,
-        );
+        clamp(over.input);
         over.input.focus();
         return;
       }
@@ -309,10 +317,7 @@
       clamp();
       if (valueOf() > max) {
         event.preventDefault();
-        const message = addForm.dataset.limitMessage;
-        if (message) {
-          window.alert(message.replace("{n}", String(max)));
-        }
+        return;
       }
     });
   });

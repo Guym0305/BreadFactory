@@ -102,9 +102,6 @@
               {% elif product.is_chilled %}
                 <p class="meta">קירור</p>
               {% endif %}
-              {% if product.delivery_limit is not none %}
-                <p class="meta">עד {{ product.delivery_limit }} יחידות לכל הלקוחות במשלוח הזה.{% if product_remaining.get(product.id, product.delivery_limit) < product.delivery_limit %} נותרו {{ product_remaining.get(product.id, 0) }}.{% endif %}</p>
-              {% endif %}
             </div>
             {% if product_sold_out.get(product.id) %}
               <div class="loaf-version"></div>
@@ -112,7 +109,7 @@
                 <p class="sold-out">נגמר המלאי</p>
               </div>
             {% elif add_room > 0 %}
-              <form class="add-cart" action="/cart/add" method="post" data-remaining="{{ add_room }}" data-limit-message="ניתן להזמין עד {n} יחידות מהפריט הזה למשלוח הזה.">
+              <form class="add-cart" action="/cart/add" method="post" data-remaining="{{ add_room }}">
                 <input type="hidden" name="lang" value="he">
                 <input type="hidden" name="delivery_date" value="{{ slot.date }}">
                 <input type="hidden" name="product_id" value="{{ product.id }}">
