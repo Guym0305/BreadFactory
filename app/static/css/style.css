@@ -1,5 +1,6 @@
 :root {
   --color-parchment: #fdfbf7;
+  --color-paper: #fdfbf7;
   --color-espresso: #1a1a1a;
   --color-gold: #a68b5b;
   --color-olive: #3e4a34;
@@ -622,13 +623,15 @@ h1.brand-display {
   padding: 0;
   border: 1px solid var(--color-gold);
   border-radius: 8px;
-  color: inherit;
-  background: var(--color-paper);
+  color: var(--color-espresso);
+  background-color: #fdfbf7;
+  background-color: var(--color-paper);
+  opacity: 1;
   box-shadow: 0 16px 48px rgb(0 0 0 / 28%);
 }
 
 .delivery-picker-dialog::backdrop {
-  background: rgb(12 10 8 / 58%);
+  background-color: rgb(12 10 8 / 65%);
 }
 
 .delivery-picker-dialog-title {
@@ -637,6 +640,8 @@ h1.brand-display {
   font-family: var(--font-serif);
   font-size: 1.15rem;
   font-weight: 600;
+  background-color: #fdfbf7;
+  background-color: var(--color-paper);
 }
 
 .delivery-picker-panel {
@@ -644,7 +649,8 @@ h1.brand-display {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 0.35rem 0;
-  background: var(--color-paper);
+  background-color: #fdfbf7;
+  background-color: var(--color-paper);
 }
 
 .delivery-picker-dialog-actions {
@@ -652,7 +658,8 @@ h1.brand-display {
   justify-content: flex-end;
   padding: 0.65rem 1rem 1rem;
   border-top: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
-  background: var(--color-paper);
+  background-color: #fdfbf7;
+  background-color: var(--color-paper);
 }
 
 .delivery-picker-option {
@@ -665,10 +672,12 @@ h1.brand-display {
   font-family: var(--font-sans);
   font-size: 1rem;
   cursor: pointer;
+  background-color: #fdfbf7;
+  background-color: var(--color-paper);
 }
 
 .delivery-picker-option:hover {
-  background: color-mix(in srgb, var(--color-gold) 18%, transparent);
+  background-color: color-mix(in srgb, var(--color-gold) 18%, var(--color-paper));
 }
 
 .delivery-picker-option input {
