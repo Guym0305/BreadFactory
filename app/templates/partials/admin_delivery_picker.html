@@ -6,7 +6,6 @@
   data-delivery-picker-form
   data-picker-empty="{% if lang == 'he' %}בחרו תאריכים{% else %}Choose dates{% endif %}"
   data-picker-many="{% if lang == 'he' %}תאריכים נבחרו{% else %}dates selected{% endif %}"
-  data-picker-done-label="{% if lang == 'he' %}סיום{% else %}Done{% endif %}"
 >
   <input type="hidden" name="lang" value="{{ lang }}">
   <input type="hidden" name="tab" value="{{ report.tab }}">
@@ -71,8 +70,8 @@
         {% endfor %}
       </div>
       <div class="delivery-picker-dialog-actions">
-        <button type="button" class="pay-button" data-picker-done>
-          {% if lang == 'he' %}סיום{% else %}Done{% endif %}
+        <button type="button" class="pay-button" data-picker-apply>
+          {% if lang == 'he' %}הצגה{% else %}Show{% endif %}
         </button>
       </div>
     </dialog>
@@ -83,7 +82,7 @@
     document.querySelectorAll("[data-delivery-picker-form]").forEach(function (form) {
       var toggle = form.querySelector("[data-picker-toggle]");
       var dialog = form.querySelector("[data-picker-dialog]");
-      var done = form.querySelector("[data-picker-done]");
+      var apply = form.querySelector("[data-picker-apply]");
       var summary = form.querySelector("[data-picker-summary]");
       var values = form.querySelector("[data-picker-values]");
       var options = form.querySelectorAll("[data-picker-option]");
@@ -91,6 +90,7 @@
 
       var chooseText = form.dataset.pickerEmpty || "Choose dates";
       var manyWord = form.dataset.pickerMany || "dates selected";
+      var snapshotOnOpen = "";
 
       function labelFor(input) {
         var row = input.closest(".delivery-picker-option");
@@ -123,11 +123,29 @@
         });
       }
 
+      function selectedKey() {
+        return Array.from(options)
+          .filter(function (el) { return el.checked; })
+          .map(function (el) { return el.value; })
+          .sort()
+          .join(",");
+      }
+
+      function submitForm() {
+        syncDateFields();
+        if (typeof form.requestSubmit === "function") {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      }
+
       function setExpanded(open) {
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
       }
 
       function openPicker() {
+        snapshotOnOpen = selectedKey();
         if (typeof dialog.showModal === "function") {
           if (!dialog.open) {
             dialog.showModal();
@@ -155,8 +173,15 @@
         }
       });
 
-      if (done) {
-        done.addEventListener("click", closePicker);
+      if (apply) {
+        apply.addEventListener("click", function () {
+          refreshSummary();
+          var changed = selectedKey() !== snapshotOnOpen;
+          closePicker();
+          if (changed) {
+            submitForm();
+          }
+        });
       }
 
       dialog.addEventListener("close", function () {
