@@ -12,7 +12,6 @@
   var selectedNote = document.getElementById("product-pictures-selected");
   if (!urlInput || !grid) return;
 
-  var lang = root.getAttribute("data-lang") || "he";
   var copy = {
     loading: root.getAttribute("data-loading") || "",
     loadFailed: root.getAttribute("data-load-failed") || "",
@@ -121,7 +120,7 @@
   async function loadGallery() {
     showStatus(copy.loading, false);
     try {
-      var res = await fetch("/admin/product-pictures?lang=" + encodeURIComponent(lang), {
+      var res = await fetch("/admin/product-pictures", {
         credentials: "same-origin",
       });
       var data = await readJson(res);
@@ -144,7 +143,7 @@
       var body = new FormData();
       body.append("file", file);
       try {
-        var res = await fetch("/admin/product-pictures/upload?lang=" + encodeURIComponent(lang), {
+        var res = await fetch("/admin/product-pictures/upload", {
           method: "POST",
           body: body,
           credentials: "same-origin",

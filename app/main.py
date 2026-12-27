@@ -74,7 +74,7 @@ async def canonical_host_and_lang(request, call_next):
             target = f"{target}?{request.url.query}"
         return RedirectResponse(target, status_code=301)
 
-    if request.query_params.get("lang") == "he":
+    if request.method in ("GET", "HEAD") and request.query_params.get("lang") == "he":
         kept = [(key, value) for key, value in request.query_params.multi_items() if key != "lang"]
         target = request.url.path
         if kept:
