@@ -15,6 +15,12 @@
     {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
   {% endif %}
 
+  <div class="delivery-picker-values" data-picker-values>
+    {% for day in selected_delivery_days %}
+      <input type="hidden" name="date" value="{{ day.isoformat() }}">
+    {% endfor %}
+  </div>
+
   <div class="delivery-picker" data-delivery-picker>
     <label class="delivery-picker-label">
       <span>{% if lang == 'he' %}תאריכי משלוח{% else %}Delivery dates{% endif %}</span>
@@ -55,7 +61,6 @@
           <label class="delivery-picker-option">
             <input
               type="checkbox"
-              name="date"
               value="{{ day.isoformat() }}"
               {% if day in selected_delivery_days %}checked{% endif %}
               data-picker-option
@@ -80,8 +85,9 @@
       var dialog = form.querySelector("[data-picker-dialog]");
       var done = form.querySelector("[data-picker-done]");
       var summary = form.querySelector("[data-picker-summary]");
+      var values = form.querySelector("[data-picker-values]");
       var options = form.querySelectorAll("[data-picker-option]");
-      if (!toggle || !dialog || !summary) return;
+      if (!toggle || !dialog || !summary || !values) return;
 
       var chooseText = form.dataset.pickerEmpty || "Choose dates";
       var manyWord = form.dataset.pickerMany || "dates selected";
@@ -101,6 +107,20 @@
         } else {
           summary.textContent = checked.length + " " + manyWord;
         }
+      }
+
+      function syncDateFields() {
+        values.replaceChildren();
+        Array.from(options).forEach(function (input) {
+          if (!input.checked) {
+            return;
+          }
+          var hidden = document.createElement("input");
+          hidden.type = "hidden";
+          hidden.name = "date";
+          hidden.value = input.value;
+          values.appendChild(hidden);
+        });
       }
 
       function setExpanded(open) {
@@ -149,10 +169,17 @@
       });
 
       options.forEach(function (input) {
-        input.addEventListener("change", refreshSummary);
+        input.addEventListener("change", function () {
+          refreshSummary();
+          syncDateFields();
+        });
       });
 
-      form.addEventListener("submit", closePicker);
+      form.addEventListener("submit", function () {
+        syncDateFields();
+      });
+
+      syncDateFields();
     });
   })();
 </script>

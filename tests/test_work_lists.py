@@ -69,6 +69,8 @@ def main() -> None:
         expect(menu.status_code == 200 and "report-menu" in menu.text, "reports menu missing")
         revenue = client.get("/admin/reports?lang=he&tab=revenue")
         expect(revenue.status_code == 200 and "בחרו לפחות תאריך משלוח אחד" in revenue.text, "revenue should need dates")
+        customers = client.get("/admin/reports?lang=he&tab=customers")
+        expect(customers.status_code == 200 and "תאריכי משלוח" not in customers.text, "customers should not show date picker")
     print("work lists ok")
 
 

@@ -163,6 +163,40 @@ def main() -> None:
         expect(by_money["products"][0]["revenue"] >= by_money["products"][1]["revenue"], "revenue sort failed")
         expect(november["product_fridays"][0]["quantity"] == 2, "Friday breakdown should use the saved quantity")
 
+        both_days = [date(2026, 11, 6), date(2026, 12, 11)]
+        combined = build_report(
+            db,
+            tab="revenue",
+            preset="month",
+            start=None,
+            end=None,
+            sort="qty",
+            product_id=None,
+            who="all",
+            lang="he",
+            today=today,
+            delivery_days=both_days,
+        )
+        expect(combined["revenue"]["orders"] == 2, "two delivery days should include two orders")
+        expect(combined["revenue"]["total"] == 180, "multi-day revenue total")
+        expect(len(combined["revenue"]["fridays"]) == 2, "revenue breakdown should list each delivery day")
+        by_product = build_report(
+            db,
+            tab="products",
+            preset="month",
+            start=None,
+            end=None,
+            sort="qty",
+            product_id=loaf_id,
+            who="all",
+            lang="he",
+            today=today,
+            delivery_days=both_days,
+        )
+        loaf_row = next(row for row in by_product["products"] if row["product_id"] == loaf_id)
+        expect(loaf_row["quantity"] == 3, "products report should sum quantities across delivery days")
+        expect(len(by_product["product_fridays"]) == 2, "product-by-day should list each delivery")
+
         customers = build_report(
             db,
             tab="customers",
@@ -206,6 +240,35 @@ def main() -> None:
         expect("report-menu" in menu.text and "רשימה לאפייה" in menu.text, "report menu missing")
         revenue = client.get("/admin/reports?lang=he&tab=revenue&date=2026-11-06")
         expect(revenue.status_code == 200 and "₪100" in revenue.text, "November revenue missing from the page")
+        multi = client.get(
+            "/admin/reports?lang=he&tab=revenue&date=2026-11-06&date=2026-12-11",
+        )
+        expect(multi.status_code == 200, "multi-date revenue page missing")
+        expect("₪180" in multi.text, "multi-date revenue should sum November and December deliveries")
+        bake_multi = client.get(
+            "/admin/reports?lang=he&tab=bake&date=2026-11-06&date=2026-12-11",
+        )
+        expect(bake_multi.status_code == 200, "multi-date bake list missing")
+        expect("3" in bake_multi.text, "multi-date bake list should total three loaves across dates")
+        products_multi = client.get(
+            "/admin/reports?lang=he&tab=products&date=2026-11-06&date=2026-12-11",
+        )
+        expect(products_multi.status_code == 200, "multi-date products report missing")
+        expect("בחרו לפחות תאריך משלוח אחד" not in products_multi.text, "products should not ask for dates")
+        bags_multi = client.get(
+            "/admin/reports?lang=he&tab=bags&date=2026-11-06&date=2026-12-11",
+        )
+        expect(bags_multi.status_code == 200, "multi-date bag list missing")
+        route_multi = client.get(
+            "/admin/reports?lang=he&tab=route&date=2026-11-06&date=2026-12-11",
+        )
+        expect(route_multi.status_code == 200, "multi-date route list missing")
+        comma_dates = client.get("/admin/reports?lang=he&tab=revenue&date=2026-11-06,2026-12-11")
+        expect(comma_dates.status_code == 200 and "₪180" in comma_dates.text, "comma-separated dates should work")
+        bake_empty = client.get("/admin/reports?lang=he&tab=bake")
+        expect("בחרו לפחות תאריך משלוח אחד" in bake_empty.text, "bake should ask for dates")
+        unknown_tab = client.get("/admin/reports?lang=he&tab=orders")
+        expect(unknown_tab.status_code == 200 and "בחרו דוח" in unknown_tab.text, "unknown tab should show menu")
         empty_rev = client.get("/admin/reports?lang=he&tab=revenue")
         expect("בחרו לפחות תאריך משלוח אחד" in empty_rev.text, "revenue should ask for a delivery date")
         customers = client.get("/admin/reports?lang=he&tab=customers")

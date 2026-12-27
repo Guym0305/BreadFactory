@@ -572,6 +572,10 @@ h1.brand-display {
   text-overflow: ellipsis;
 }
 
+.delivery-picker-values {
+  display: none;
+}
+
 .delivery-picker-form {
   margin-bottom: 1.25rem;
   max-width: none;

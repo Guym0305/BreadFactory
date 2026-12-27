@@ -335,6 +335,10 @@ def delivery_orders(db: Session, delivery: date) -> list[Order]:
 
 
 def delivery_orders_for_days(db: Session, days: list[date]) -> list[Order]:
+    if not days:
+        return []
+    if len(days) == 1:
+        return delivery_orders(db, days[0])
     by_id: dict[int, Order] = {}
     for day in days:
         for order in delivery_orders(db, day):

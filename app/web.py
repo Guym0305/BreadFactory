@@ -78,7 +78,7 @@ from app.services.product_pictures import (
 )
 from app.services.errors import CheckoutError
 from app.services.orders import get_order, list_customer_orders
-from app.services.reports import build_report
+from app.services.reports import REPORT_TABS, build_report
 from app.services.places import address_form_fields, registration_address
 from app.services.payments import apply_webhook
 from app.services.slots import (
@@ -1362,11 +1362,24 @@ def _delivery_day_list(raw_values: list[str]) -> list[date]:
     seen: set[date] = set()
     days: list[date] = []
     for raw in raw_values:
-        parsed = _parse_date(str(raw))
-        if parsed is not None and parsed not in seen:
-            seen.add(parsed)
-            days.append(parsed)
+        for chunk in str(raw).split(","):
+            parsed = _parse_date(chunk.strip())
+            if parsed is not None and parsed not in seen:
+                seen.add(parsed)
+                days.append(parsed)
     return sorted(days)
+
+
+def _report_delivery_days(request: Request, delivery_day: list[str] | None) -> list[date]:
+    """Collect every ?date= value (some mobile browsers drop repeated fields in edge cases)."""
+    raw = list(delivery_day or [])
+    if not raw:
+        raw = request.query_params.getlist("date")
+    elif len(raw) == 1:
+        extra = request.query_params.getlist("date")
+        if len(extra) > len(raw):
+            raw = extra
+    return _delivery_day_list(raw)
 
 
 def _report_delivery_href(lang: str, tab: str, days: list[date], **extra: str) -> str:
@@ -1410,7 +1423,7 @@ def admin_reports(
     request: Request,
     db: Session = Depends(get_db),
     tab: str = "menu",
-    delivery_day: list[str] = Query(default=[], alias="date"),
+    delivery_day: list[str] | None = Query(default=None, alias="date"),
     sort: str = "qty",
     product: str | None = None,
     who: str = "all",
@@ -1420,7 +1433,10 @@ def admin_reports(
     if redirect is not None:
         return redirect
     lang = get_lang()
-    delivery_days = _delivery_day_list(delivery_day)
+    allowed_tabs = {"menu", "bake", "bags", "route", *REPORT_TABS}
+    if tab not in allowed_tabs:
+        tab = "menu"
+    delivery_days = _report_delivery_days(request, delivery_day)
     if tab in {"bake", "bags", "route"}:
         return _work_list_page(request, db, user, tab, delivery_days)
     if tab == "menu":
