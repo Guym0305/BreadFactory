@@ -54,6 +54,7 @@ class BakerySetting(Base):
 
     id = Column(Integer, primary_key=True)
     slot_capacity = Column(Integer, nullable=True)
+    report_aging_weeks = Column(Integer, nullable=True)
 
 
 class DeliveryGoogleDoc(Base):

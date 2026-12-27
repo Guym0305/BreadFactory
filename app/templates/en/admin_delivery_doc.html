@@ -6,18 +6,7 @@
   <section class="shell confirm admin-desk">
     <p class="kicker">Admin</p>
     <h1>Google Doc backup</h1>
-    <form class="admin-filter" method="get" action="/admin/delivery-doc">
-      <input type="hidden" name="lang" value="en">
-      <label>
-        <span>Delivery date</span>
-        <select name="date" onchange="this.form.submit()">
-          {% for day in dates %}
-            <option value="{{ day.isoformat() }}" {% if selected_date == day %}selected{% endif %}>{{ day.isoformat() }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </form>
-    <p class="lede">{{ selected_date|delivery_label(lang) }} · Hebrew delivery list in Google Docs (one document per date).</p>
+    <p class="lede">{{ selected_date|delivery_label(lang) }} · Hebrew delivery list in Google Docs for the open cycle. The document updates automatically after each new order or admin order save.</p>
     {% if error %}
       <p class="banner banner-error" role="alert">{{ error }}</p>
     {% elif refreshed %}
@@ -26,16 +15,15 @@
     <div class="doc-actions">
       <div class="doc-action">
         <a class="pay-button" {% if doc_edit_url %}href="{{ doc_edit_url }}" target="_blank" rel="noopener noreferrer"{% endif %}>Open Google Doc</a>
-        <p class="admin-muted">Opens the delivery document for the selected date. If Google asks you to sign in, use the account that owns the document.</p>
+        <p class="admin-muted">Opens the delivery document for the open delivery week. If Google asks you to sign in, use the account that owns the document.</p>
       </div>
       <div class="doc-action">
-        <a class="pay-button" href="/admin/delivery-doc/print?lang=en&amp;date={{ selected_date.isoformat() }}" target="_blank" rel="noopener noreferrer">Print</a>
+        <a class="pay-button" href="/admin/delivery-doc/print?lang=en" target="_blank" rel="noopener noreferrer">Print</a>
       </div>
       <form class="doc-action" method="post" action="/admin/delivery-doc/refresh">
         <input type="hidden" name="lang" value="en">
-        <input type="hidden" name="date" value="{{ selected_date.isoformat() }}">
         <button class="pay-button" type="submit">Refresh from database</button>
-        <p class="admin-muted">Updates the document from the orders on the site now. A change to an order is not in the document until you press this.</p>
+        <p class="admin-muted">Rebuilds the document from the site orders now (if automatic sync failed or you want to verify).</p>
       </form>
       <div class="doc-action">
         <a class="pay-button" href="/admin/reports?lang=en&amp;tab=route&amp;date={{ selected_date.isoformat() }}">Web delivery list</a>

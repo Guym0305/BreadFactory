@@ -85,6 +85,7 @@ from app.services.slots import (
     BAKERY_TZ,
     assert_cart_fits,
     bake_capacity,
+    report_aging_weeks,
     bakery_now,
     cycle_for,
     list_slots,
@@ -94,6 +95,7 @@ from app.services.slots import (
     reserved_product_quantities,
     reserved_quantities,
     set_bake_capacity,
+    set_report_aging_weeks,
     week_choice_for,
 )
 from app.templating import redirect_path, render
@@ -984,10 +986,19 @@ def _products_notice(request: Request) -> str:
     return ""
 
 
-def _render_products(request: Request, user, db: Session, *, error=None, capacity_input=None):
+def _render_products(
+    request: Request,
+    user,
+    db: Session,
+    *,
+    error=None,
+    capacity_input=None,
+    aging_input=None,
+):
     _, delivery = cycle_for("coming")
     reserved = reserved_quantities(db, [delivery]).get(delivery, 0)
     saved = bake_capacity(db)
+    aging = report_aging_weeks(db)
     return render(
         request,
         "admin_products.html",
@@ -999,6 +1010,8 @@ def _render_products(request: Request, user, db: Session, *, error=None, capacit
             "error": error,
             "capacity": saved,
             "capacity_input": saved if capacity_input is None else capacity_input,
+            "report_aging_weeks": aging,
+            "aging_input": aging if aging_input is None else aging_input,
             "reserved": reserved,
             "product_taken": reserved_product_quantities(db, delivery),
         },
@@ -1023,12 +1036,21 @@ async def admin_capacity_save(request: Request, db: Session = Depends(get_db)):
         return redirect
     form = await request.form()
     _use_lang(request, str(form.get("lang") or ""))
-    raw = str(form.get("slot_capacity") or "")
+    raw_capacity = str(form.get("slot_capacity") or "")
+    raw_aging = str(form.get("report_aging_weeks") or "")
     try:
         assert_same_origin(request)
-        set_bake_capacity(db, raw)
+        set_bake_capacity(db, raw_capacity)
+        set_report_aging_weeks(db, raw_aging)
     except CheckoutError as exc:
-        return _render_products(request, user, db, error=str(exc), capacity_input=raw)
+        return _render_products(
+            request,
+            user,
+            db,
+            error=str(exc),
+            capacity_input=raw_capacity,
+            aging_input=raw_aging,
+        )
     return RedirectResponse(
         redirect_path("/admin/update-content?capacity=1"),
         status_code=303,
@@ -1556,15 +1578,20 @@ def admin_delivery_list(
     return RedirectResponse(_report_delivery_href(get_lang(), "route", days), status_code=303)
 
 
-def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | None = None, refreshed: bool = False) -> dict:
+def _open_delivery_doc_date() -> date:
+    """Delivery Friday for the current open (coming) cycle — one active doc backup."""
+    return cycle_for("coming")[1]
+
+
+def _admin_delivery_doc_context(db: Session, *, error: str | None = None, refreshed: bool = False) -> dict:
     settings = get_settings()
     backup_enabled = settings.google_docs_backup_enabled
+    selected = _open_delivery_doc_date()
     doc_id = delivery_doc_id(db, selected) if backup_enabled else None
     return {
         "backup_enabled": backup_enabled,
         "doc_edit_url": google_doc_edit_url(doc_id) if doc_id else None,
         "selected_date": selected,
-        "dates": delivery_dates(db),
         "error": error,
         "refreshed": refreshed,
     }
@@ -1574,19 +1601,17 @@ def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | Non
 def admin_delivery_doc(
     request: Request,
     db: Session = Depends(get_db),
-    delivery_date: str | None = Query(default=None, alias="date"),
 ):
     resolve_lang(request)
     user, redirect = _require_admin(request, db)
     if redirect is not None:
         return redirect
-    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
     return render(
         request,
         "admin_delivery_doc.html",
         {
             "current_user": user,
-            **_admin_delivery_doc_context(db, selected),
+            **_admin_delivery_doc_context(db),
         },
     )
 
@@ -1598,7 +1623,6 @@ async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get
     user, redirect = _require_admin(request, db)
     if redirect is not None:
         return redirect
-    selected = _parse_date(str(form.get("date") or "")) or cycle_for("coming")[1]
     error = None
     refreshed = False
     try:
@@ -1606,7 +1630,7 @@ async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get
         if not get_settings().google_docs_backup_enabled:
             error = t("admin_doc_backup_off")
         else:
-            sync_delivery_doc_blocking(selected)
+            sync_delivery_doc_blocking(_open_delivery_doc_date())
             refreshed = True
     except CheckoutError as exc:
         error = exc.message
@@ -1619,7 +1643,7 @@ async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get
         "admin_delivery_doc.html",
         {
             "current_user": user,
-            **_admin_delivery_doc_context(db, selected, error=error, refreshed=refreshed),
+            **_admin_delivery_doc_context(db, error=error, refreshed=refreshed),
         },
     )
 
@@ -1628,7 +1652,6 @@ async def admin_delivery_doc_refresh(request: Request, db: Session = Depends(get
 def admin_delivery_doc_pdf(
     request: Request,
     db: Session = Depends(get_db),
-    delivery_date: str | None = Query(default=None, alias="date"),
 ):
     lang = resolve_lang(request)
     user, redirect = _require_admin(request, db)
@@ -1636,10 +1659,10 @@ def admin_delivery_doc_pdf(
         return redirect
     if not get_settings().google_docs_backup_enabled:
         return RedirectResponse(
-            redirect_path(f"/admin/delivery-doc?date={delivery_date or ''}", lang),
+            redirect_path("/admin/delivery-doc", lang),
             status_code=303,
         )
-    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    selected = _open_delivery_doc_date()
     doc_id = delivery_doc_id(db, selected)
     if doc_id is None:
         raise HTTPException(status_code=404, detail="No Google Doc for this delivery date")
@@ -1658,7 +1681,6 @@ def admin_delivery_doc_pdf(
 def admin_delivery_doc_print(
     request: Request,
     db: Session = Depends(get_db),
-    delivery_date: str | None = Query(default=None, alias="date"),
 ):
     lang = resolve_lang(request)
     user, redirect = _require_admin(request, db)
@@ -1666,17 +1688,17 @@ def admin_delivery_doc_print(
         return redirect
     if not get_settings().google_docs_backup_enabled:
         return RedirectResponse(
-            redirect_path(f"/admin/delivery-doc?date={delivery_date or ''}", lang),
+            redirect_path("/admin/delivery-doc", lang),
             status_code=303,
         )
-    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
+    selected = _open_delivery_doc_date()
     doc_id = delivery_doc_id(db, selected)
     if doc_id is None:
         return RedirectResponse(
-            redirect_path(f"/admin/delivery-doc?date={selected.isoformat()}", lang),
+            redirect_path("/admin/delivery-doc", lang),
             status_code=303,
         )
-    pdf_url = f"/admin/delivery-doc/pdf?date={selected.isoformat()}"
+    pdf_url = "/admin/delivery-doc/pdf"
     return render(
         request,
         "admin_delivery_doc_print.html",

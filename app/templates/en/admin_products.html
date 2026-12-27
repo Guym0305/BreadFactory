@@ -25,7 +25,12 @@
         <input name="slot_capacity" inputmode="numeric" required value="{{ capacity_input }}">
       </label>
       <p class="admin-muted">{{ reserved }} of {{ capacity }} are already taken for the next delivery. Only products marked Yes under General capacity are counted.</p>
-      <button class="pay-button print-list" type="submit">Save capacity</button>
+      <label>
+        <span>Report aging threshold (weeks)</span>
+        <input name="report_aging_weeks" inputmode="numeric" required value="{{ aging_input }}">
+      </label>
+      <p class="admin-muted">Delivery date pickers in reports list the open shop delivery plus non-cancelled delivery dates up to this many weeks before that Friday.</p>
+      <button class="pay-button print-list" type="submit">Save</button>
     </form>
     <p class="sheet-switch"><a href="/admin/products/new?lang=en">New product</a></p>
     <p class="admin-muted">Drag a row by the grip, or use the arrows, to set the order on the shop page. The new order is saved as soon as you drop the row.</p>

@@ -284,12 +284,32 @@ def assert_cart_fits(db: Session, day: date | None, quantities: dict[int, int]) 
     return slot
 
 
+DEFAULT_REPORT_AGING_WEEKS = 8
+
+
+def _bakery_settings_row(db: Session) -> BakerySetting:
+    row = db.query(BakerySetting).filter(BakerySetting.id == 1).one_or_none()
+    if row is None:
+        row = BakerySetting(id=1)
+        db.add(row)
+        db.flush()
+    return row
+
+
 def bake_capacity(db: Session) -> int:
     """Weekly loaf cap. An admin value replaces the SLOT_CAPACITY default."""
     row = db.query(BakerySetting).filter(BakerySetting.id == 1).one_or_none()
     if row is not None and row.slot_capacity is not None:
         return row.slot_capacity
     return get_settings().slot_capacity
+
+
+def report_aging_weeks(db: Session) -> int:
+    """How many weeks before the open delivery to include in report date pickers."""
+    row = db.query(BakerySetting).filter(BakerySetting.id == 1).one_or_none()
+    if row is not None and row.report_aging_weeks is not None:
+        return row.report_aging_weeks
+    return DEFAULT_REPORT_AGING_WEEKS
 
 
 def set_bake_capacity(db: Session, raw: str) -> int:
@@ -299,14 +319,23 @@ def set_bake_capacity(db: Session, raw: str) -> int:
         raise CheckoutError(t("admin_bad_capacity")) from exc
     if amount < 0 or amount > 999:
         raise CheckoutError(t("admin_bad_capacity"))
-    row = db.query(BakerySetting).filter(BakerySetting.id == 1).one_or_none()
-    if row is None:
-        row = BakerySetting(id=1, slot_capacity=amount)
-        db.add(row)
-    else:
-        row.slot_capacity = amount
+    row = _bakery_settings_row(db)
+    row.slot_capacity = amount
     db.commit()
     return amount
+
+
+def set_report_aging_weeks(db: Session, raw: str) -> int:
+    try:
+        weeks = int(str(raw).strip())
+    except ValueError as exc:
+        raise CheckoutError(t("admin_bad_aging")) from exc
+    if weeks < 0 or weeks > 260:
+        raise CheckoutError(t("admin_bad_aging"))
+    row = _bakery_settings_row(db)
+    row.report_aging_weeks = weeks
+    db.commit()
+    return weeks
 
 
 def list_slots(db: Session, now: datetime | None = None, lang: str = "en", week: str = "coming") -> list[DeliverySlot]:

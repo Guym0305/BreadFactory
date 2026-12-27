@@ -25,7 +25,12 @@
         <input name="slot_capacity" inputmode="numeric" required value="{{ capacity_input }}">
       </label>
       <p class="admin-muted">נתפסו {{ reserved }} מתוך {{ capacity }} למשלוח הקרוב. נספרים רק מוצרים שבהם «מכסה כללית» היא כן.</p>
-      <button class="pay-button print-list" type="submit">שמירת המכסה</button>
+      <label>
+        <span>סף גיל לדוחות (שבועות)</span>
+        <input name="report_aging_weeks" inputmode="numeric" required value="{{ aging_input }}">
+      </label>
+      <p class="admin-muted">בחירת תאריכי משלוח בדוחות: המשלוח הפתוח בחנות, ובנוסף משלוחים עם הזמנות (שאינן מבוטלות) עד כמה שבועות אחורה מהמשלוח הפתוח.</p>
+      <button class="pay-button print-list" type="submit">שמירה</button>
     </form>
     <p class="sheet-switch"><a href="/admin/products/new?lang=he">מוצר חדש</a></p>
     <p class="admin-muted">גררו שורה מהידית, או השתמשו בחצים, כדי לקבוע את סדר המוצרים בעמוד הראשי. הסדר נשמר ברגע שמשחררים את השורה.</p>

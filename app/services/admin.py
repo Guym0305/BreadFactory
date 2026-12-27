@@ -11,7 +11,7 @@ from app.services.auth import hash_password
 from app.services.errors import CheckoutError
 from app.services.product_pictures import normalize_product_image_url
 from app.services.places import DELIVERY_CITIES, address_form_fields
-from app.services.slots import cycle_for
+from app.services.slots import cycle_for, report_aging_weeks
 from app.services.variants import clean_variant, line_title
 
 
@@ -542,15 +542,21 @@ def set_work_flag(db: Session, order_id: int, field: str, value: bool) -> Order:
 
 
 def delivery_dates(db: Session) -> list[date]:
+    """Open delivery Friday plus non-cancelled order dates within the report aging window."""
     coming = cycle_for("coming")[1]
-    nxt = cycle_for("next")[1]
-    dates = [coming, nxt]
-    rows = db.query(Order.delivery_date).distinct().all()
+    oldest = coming - timedelta(weeks=report_aging_weeks(db))
+    days: set[date] = {coming}
+    rows = (
+        db.query(Order.delivery_date)
+        .filter(Order.status != OrderStatus.CANCELLED)
+        .distinct()
+        .all()
+    )
     for (value,) in rows:
         day = value.date() if isinstance(value, datetime) else value
-        if day not in dates:
-            dates.append(day)
-    return sorted(dates)
+        if day >= oldest:
+            days.add(day)
+    return sorted(days)
 
 
 def product_label(product: Product | None, lang: str) -> str:
