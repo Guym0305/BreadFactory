@@ -75,7 +75,10 @@
       <h2 id="bake-heading" class="visually-hidden">מבחר השבוע</h2>
       <div class="catalog-rule" aria-hidden="true"></div>
       {% if added %}
-        <p class="banner banner-welcome"{% if not added_product %} role="status"{% endif %}>הפריט נוסף לסל. <a href="/cart">לצפייה בסל</a></p>
+        <div class="banner banner-cart-added"{% if not added_product %} role="status"{% endif %}>
+          <span class="banner-cart-added-text">הפריט נוסף לסל.</span>
+          <a class="banner-cart-added-link" href="/cart">לצפייה בסל</a>
+        </div>
       {% endif %}
       <div class="loaves">
         {% for product in products %}
@@ -137,12 +140,15 @@
                   </div>
                   <button class="pay-button" type="submit">הוספה לסל</button>
                   {% if added and added_product == product.id %}
-                    <p class="banner banner-welcome" role="status">הפריט נוסף לסל. <a href="/cart">לצפייה בסל</a></p>
+                    <div class="banner banner-cart-added" role="status">
+                      <span class="banner-cart-added-text">הפריט נוסף לסל.</span>
+                      <a class="banner-cart-added-link" href="/cart">לצפייה בסל</a>
+                    </div>
                   {% endif %}
                   {% if held == 1 %}
-                    <p class="meta">כיכר אחת בסל</p>
+                    <p class="meta">יחידה אחת בסל</p>
                   {% elif held %}
-                    <p class="meta">{{ held }} כיכרות בסל</p>
+                    <p class="meta">{{ held }} יחידות בסל</p>
                   {% endif %}
                 </div>
               </form>
@@ -150,9 +156,11 @@
               <div class="loaf-version"></div>
               <div class="add-row">
                 {% if held == 1 %}
-                  <p class="meta">כיכר אחת בסל</p>
+                  <p class="meta">יחידה אחת בסל</p>
                 {% elif held %}
-                  <p class="meta">{{ held }} כיכרות בסל</p>
+                  <p class="meta">{{ held }} יחידות בסל</p>
+                {% elif not product_sold_out.get(product.id) %}
+                  <p class="meta meta-muted">אין מספיק יחידות פנויות למשלוח הזה.</p>
                 {% endif %}
               </div>
             {% endif %}

@@ -63,8 +63,10 @@ def main() -> None:
         expect(old.status_code == 200 and "רשימה למשלוחים" in old.text, "old delivery list should open the report")
         packed = client.get("/admin/packing-list?lang=he")
         expect(packed.status_code == 200 and "רשימה לאפייה" in packed.text, "old packing list should open the bake report")
+        menu = client.get("/admin/reports?lang=he")
+        expect(menu.status_code == 200 and "report-menu" in menu.text, "reports menu missing")
         revenue = client.get("/admin/reports?lang=he&tab=revenue")
-        expect(revenue.status_code == 200 and "הכנסות" in revenue.text, "revenue report missing")
+        expect(revenue.status_code == 200 and "בחרו לפחות תאריך משלוח אחד" in revenue.text, "revenue should need dates")
     print("work lists ok")
 
 

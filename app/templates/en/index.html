@@ -75,7 +75,10 @@
       <h2 id="bake-heading" class="visually-hidden">This week's bake</h2>
       <div class="catalog-rule" aria-hidden="true"></div>
       {% if added %}
-        <p class="banner banner-welcome"{% if not added_product %} role="status"{% endif %}>Added to your cart. <a href="/cart?lang=en">View cart</a></p>
+        <div class="banner banner-cart-added"{% if not added_product %} role="status"{% endif %}>
+          <span class="banner-cart-added-text">Added to your cart.</span>
+          <a class="banner-cart-added-link" href="/cart?lang=en">View cart</a>
+        </div>
       {% endif %}
       <div class="loaves">
         {% for product in products %}
@@ -137,12 +140,15 @@
                   </div>
                   <button class="pay-button" type="submit">Add to cart</button>
                   {% if added and added_product == product.id %}
-                    <p class="banner banner-welcome" role="status">Added to your cart. <a href="/cart?lang=en">View cart</a></p>
+                    <div class="banner banner-cart-added" role="status">
+                      <span class="banner-cart-added-text">Added to your cart.</span>
+                      <a class="banner-cart-added-link" href="/cart?lang=en">View cart</a>
+                    </div>
                   {% endif %}
                   {% if held == 1 %}
-                    <p class="meta">1 loaf in your cart</p>
+                    <p class="meta">1 unit in your cart</p>
                   {% elif held %}
-                    <p class="meta">{{ held }} loaves in your cart</p>
+                    <p class="meta">{{ held }} units in your cart</p>
                   {% endif %}
                 </div>
               </form>
@@ -150,9 +156,11 @@
               <div class="loaf-version"></div>
               <div class="add-row">
                 {% if held == 1 %}
-                  <p class="meta">1 loaf in your cart</p>
+                  <p class="meta">1 unit in your cart</p>
                 {% elif held %}
-                  <p class="meta">{{ held }} loaves in your cart</p>
+                  <p class="meta">{{ held }} units in your cart</p>
+                {% elif not product_sold_out.get(product.id) %}
+                  <p class="meta meta-muted">Not enough units left for this delivery.</p>
                 {% endif %}
               </div>
             {% endif %}

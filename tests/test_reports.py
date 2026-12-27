@@ -136,8 +136,9 @@ def main() -> None:
             who="all",
             lang="he",
             today=today,
+            delivery_days=[date(2026, 11, 6)],
         )
-        expect(november["revenue"]["orders"] == 1, "cancelled and future orders should stay out")
+        expect(november["revenue"]["orders"] == 1, "cancelled orders should stay out of the chosen delivery day")
         expect(november["revenue"]["total"] == 100, "revenue should use the saved order total")
         expect(november["revenue"]["average"] == 100, "average should be the total divided by orders")
         expect(november["revenue"]["fridays"][0]["products"] == 3, "product count should include every item")
@@ -157,6 +158,7 @@ def main() -> None:
             who="all",
             lang="he",
             today=today,
+            delivery_days=[date(2026, 11, 6)],
         )
         expect(by_money["products"][0]["revenue"] >= by_money["products"][1]["revenue"], "revenue sort failed")
         expect(november["product_fridays"][0]["quantity"] == 2, "Friday breakdown should use the saved quantity")
@@ -199,14 +201,15 @@ def main() -> None:
             data={"username": "Admin", "password": "bakery-admin-pass", "lang": "he", "next": "/admin/reports"},
             follow_redirects=False,
         )
-        page = client.get("/admin/reports?lang=he&range=prev")
-        expect(page.status_code == 200, "reports page missing")
-        expect("הכנסות" in page.text and "מכירות לפי מוצר" in page.text and "לקוחות" in page.text, "report tabs missing")
-        expect("שבוע שעבר" in page.text, "last week should be one of the date ranges")
-        expect("₪100" in page.text, "November revenue missing from the page")
-        expect("tab=products" in page.text and "range=prev" in page.text, "the date range should stay on the other tab")
-        month = client.get("/admin/reports?lang=he&range=custom&start=2026-10-01&end=2026-10-31")
-        expect("אין הזמנות בטווח התאריכים שנבחר" in month.text, "a month with no arrived delivery should say so")
+        menu = client.get("/admin/reports?lang=he")
+        expect(menu.status_code == 200, "reports menu missing")
+        expect("report-menu" in menu.text and "רשימה לאפייה" in menu.text, "report menu missing")
+        revenue = client.get("/admin/reports?lang=he&tab=revenue&date=2026-11-06")
+        expect(revenue.status_code == 200 and "₪100" in revenue.text, "November revenue missing from the page")
+        empty_rev = client.get("/admin/reports?lang=he&tab=revenue")
+        expect("בחרו לפחות תאריך משלוח אחד" in empty_rev.text, "revenue should ask for a delivery date")
+        month = client.get("/admin/reports?lang=he&tab=customers&range=custom&start=2020-01-01&end=2020-01-02")
+        expect(month.status_code == 200, "customers custom range missing")
         people = client.get("/admin/reports?lang=he&tab=customers&who=lapsed")
         expect("קבוע · מעל חודשיים ללא הזמנה" in people.text, "lapsed status missing")
         expect("לקוחה קבועה" in people.text, "lapsed customer missing")

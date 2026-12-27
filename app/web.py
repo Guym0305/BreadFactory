@@ -1362,8 +1362,29 @@ async def admin_user_delete(request: Request, user_id: int, db: Session = Depend
     )
 
 
-def _report_href(lang: str, tab: str, report: dict, **extra: str) -> str:
-    params = {"lang": lang, "tab": tab, "range": report["preset"]}
+def _delivery_day_list(raw_values: list[str]) -> list[date]:
+    seen: set[date] = set()
+    days: list[date] = []
+    for raw in raw_values:
+        parsed = _parse_date(str(raw))
+        if parsed is not None and parsed not in seen:
+            seen.add(parsed)
+            days.append(parsed)
+    return sorted(days)
+
+
+def _sales_report_href(lang: str, tab: str, days: list[date], **extra: str) -> str:
+    pairs: list[tuple[str, str]] = [("lang", lang), ("tab", tab)]
+    for day in days:
+        pairs.append(("date", day.isoformat()))
+    for key, value in extra.items():
+        if value:
+            pairs.append((key, value))
+    return "/admin/reports?" + urlencode(pairs)
+
+
+def _customer_report_href(lang: str, report: dict, **extra: str) -> str:
+    params = {"lang": lang, "tab": "customers", "range": report["preset"]}
     if report["preset"] == "custom" and report["start"] and report["end"]:
         params["start"] = report["start"].isoformat()
         params["end"] = report["end"].isoformat()
@@ -1373,12 +1394,34 @@ def _report_href(lang: str, tab: str, report: dict, **extra: str) -> str:
     return "/admin/reports?" + urlencode(params)
 
 
+def _report_nav(
+    lang: str,
+    report_tab: str,
+    *,
+    work_date: date | None = None,
+    sales_dates: list[date] | None = None,
+) -> dict:
+    coming = cycle_for("coming")[1]
+    sales = sales_dates if sales_dates is not None else [coming]
+    work = work_date or coming
+    return {
+        "href_orders": f"/admin/orders?lang={lang}",
+        "href_bake": _work_href(lang, "bake", work),
+        "href_bags": _work_href(lang, "bags", work),
+        "href_route": _work_href(lang, "route", work),
+        "href_revenue": _sales_report_href(lang, "revenue", sales),
+        "href_products": _sales_report_href(lang, "products", sales),
+        "href_customers": f"/admin/reports?lang={lang}&tab=customers",
+    }
+
+
 @router.get("/admin/reports")
 def admin_reports(
     request: Request,
     db: Session = Depends(get_db),
-    tab: str = "revenue",
+    tab: str = "menu",
     range_preset: str = Query(default="month", alias="range"),
+    delivery_day: list[str] = Query(default=[], alias="date"),
     start: str | None = None,
     end: str | None = None,
     sort: str = "qty",
@@ -1392,6 +1435,20 @@ def admin_reports(
     lang = get_lang()
     if tab in {"bake", "bags", "route"}:
         return _work_list_page(request, db, user, tab, request.query_params.get("date"))
+    delivery_days = _delivery_day_list(delivery_day)
+    if tab == "menu":
+        nav = _report_nav(lang, "menu")
+        return render(
+            request,
+            "admin_reports.html",
+            {
+                "current_user": user,
+                "lang": lang,
+                "work_dates": delivery_dates(db),
+                "report": {"tab": "menu"},
+                **nav,
+            },
+        )
     product_id = int(product) if product and product.isdigit() else None
     report = build_report(
         db,
@@ -1403,26 +1460,35 @@ def admin_reports(
         product_id=product_id,
         who=who,
         lang=lang,
+        delivery_days=delivery_days if tab in {"revenue", "products"} else None,
     )
-    return render(
-        request,
-        "admin_reports.html",
-        {
-            "current_user": user,
-            "report": report,
-            "href_revenue": _report_href(lang, "revenue", report),
-            "href_products": _report_href(lang, "products", report, sort=report["sort"], product=str(product_id or "")),
-            "href_customers": _report_href(lang, "customers", report, who=report["who"]),
-            "href_sort_qty": _report_href(lang, "products", report, sort="qty", product=str(product_id or "")),
-            "href_sort_revenue": _report_href(lang, "products", report, sort="revenue", product=str(product_id or "")),
-            "href_who_all": _report_href(lang, "customers", report, who="all"),
-            "href_who_regular": _report_href(lang, "customers", report, who="regular"),
-            "href_who_lapsed": _report_href(lang, "customers", report, who="lapsed"),
-            "href_bake": _work_href(lang, "bake", None),
-            "href_bags": _work_href(lang, "bags", None),
-            "href_route": _work_href(lang, "route", None),
-        },
-    )
+    nav = _report_nav(lang, report["tab"], sales_dates=report.get("delivery_days") or delivery_days)
+    context = {
+        "current_user": user,
+        "lang": lang,
+        "report": report,
+        "work_dates": delivery_dates(db),
+        **nav,
+    }
+    if tab == "customers":
+        context.update(
+            {
+                "href_who_all": _customer_report_href(lang, report, who="all"),
+                "href_who_regular": _customer_report_href(lang, report, who="regular"),
+                "href_who_lapsed": _customer_report_href(lang, report, who="lapsed"),
+            }
+        )
+    elif tab in {"revenue", "products"}:
+        days = report.get("delivery_days") or []
+        context.update(
+            {
+                "href_sort_qty": _sales_report_href(lang, "products", days, sort="qty", product=str(product_id or "")),
+                "href_sort_revenue": _sales_report_href(
+                    lang, "products", days, sort="revenue", product=str(product_id or "")
+                ),
+            }
+        )
+    return render(request, "admin_reports.html", context)
 
 
 def _work_href(lang: str, tab: str, day: date | None) -> str:
@@ -1438,11 +1504,13 @@ def _work_list_page(request: Request, db: Session, user, tab: str, delivery_date
     orders = delivery_orders(db, selected)
     totals = packing_totals(orders, lang)
     groups = bag_groups(orders, lang) if tab == "bags" else delivery_run(orders, lang) if tab == "route" else []
+    nav = _report_nav(lang, tab, work_date=selected)
     return render(
         request,
         "admin_reports.html",
         {
             "current_user": user,
+            "lang": lang,
             "report": {"tab": tab},
             "work_date": selected,
             "work_dates": delivery_dates(db),
@@ -1450,17 +1518,7 @@ def _work_list_page(request: Request, db: Session, user, tab: str, delivery_date
             "piece_count": sum(row["quantity"] for row in totals),
             "work_groups": groups,
             "order_count": sum(len(group["rows"]) for group in groups),
-            "href_revenue": f"/admin/reports?lang={lang}&tab=revenue",
-            "href_products": f"/admin/reports?lang={lang}&tab=products",
-            "href_customers": f"/admin/reports?lang={lang}&tab=customers",
-            "href_bake": _work_href(lang, "bake", selected),
-            "href_bags": _work_href(lang, "bags", selected),
-            "href_route": _work_href(lang, "route", selected),
-            "href_sort_qty": f"/admin/reports?lang={lang}&tab=products",
-            "href_sort_revenue": f"/admin/reports?lang={lang}&tab=products&sort=revenue",
-            "href_who_all": f"/admin/reports?lang={lang}&tab=customers",
-            "href_who_regular": f"/admin/reports?lang={lang}&tab=customers&who=regular",
-            "href_who_lapsed": f"/admin/reports?lang={lang}&tab=customers&who=lapsed",
+            **nav,
         },
     )
 
@@ -1683,9 +1741,14 @@ async def add_to_cart(request: Request, db: Session = Depends(get_db)):
         variant = raw_variant if offers_version(products[product_id]) and raw_variant in VARIANTS else ""
         if offers_version(products[product_id]) and not variant:
             variant = "regular"
-        lines[(product_id, variant)] = min(lines.get((product_id, variant), 0) + quantity, MAX_LINE)
-        quantities = totals_from_lines(lines)
+        new_line_qty = lines.get((product_id, variant), 0) + quantity
+        if new_line_qty > MAX_LINE:
+            raise CheckoutError(t("whole_number"))
+        tentative = dict(lines)
+        tentative[(product_id, variant)] = new_line_qty
+        quantities = totals_from_lines(tentative)
         assert_cart_fits(db, day, quantities)
+        lines = tentative
         cart = Cart(day, quantities, lines)
     except CheckoutError as exc:
         return _render_home(

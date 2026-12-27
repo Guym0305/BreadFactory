@@ -16,3 +16,20 @@ client_secret_*.json
 .neon
 node_modules/
 .env.local
+
+# Local DB backups
+data/*.bak-*
+
+# SEO package copies (content lives in repo)
+lehem-bahar-seo-v2/
+lehem-bahar-seo-v2.zip
+
+# Local docs and one-off scripts
+docs/
+scripts/delete_*.sql
+scripts/insert_dummy_orders.sql
+scripts/generate_dec25_neon_sql.py
+scripts/import_dec25_2026_delivery.py
+scripts/import_dec25_2026_neon.sql
+scripts/sync_neon_to_sqlite.py
+scripts/run_google_oauth_setup.ps1

@@ -6,28 +6,19 @@
   <section class="shell confirm admin-desk">
     <p class="kicker">ניהול</p>
     <p class="no-print"><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
-    <h1>דוחות</h1>
-    <nav class="report-tabs" aria-label="רשימות עבודה">
-      <a href="{{ href_bake }}" {% if report.tab == 'bake' %}aria-current="page"{% endif %}>רשימה לאפייה</a>
-      <a href="{{ href_bags }}" {% if report.tab == 'bags' %}aria-current="page"{% endif %}>רשימה להרכבת שקיות</a>
-      <a href="{{ href_route }}" {% if report.tab == 'route' %}aria-current="page"{% endif %}>רשימה למשלוחים</a>
-    </nav>
-    <nav class="report-tabs" aria-label="דוחות">
-      <a href="{{ href_revenue }}" {% if report.tab == 'revenue' %}aria-current="page"{% endif %}>הכנסות</a>
-      <a href="{{ href_products }}" {% if report.tab == 'products' %}aria-current="page"{% endif %}>מכירות לפי מוצר</a>
-      <a href="{{ href_customers }}" {% if report.tab == 'customers' %}aria-current="page"{% endif %}>לקוחות</a>
-    </nav>
+    <h1>דוחות ורשימות עבודה</h1>
 
-    {% if report.tab in ['bake', 'bags', 'route'] %}
+    {% include "partials/admin_report_menu.html" %}
+
+    {% if report.tab == 'menu' %}
+      <p class="admin-muted">בחרו דוח או רשימה מהרשימה למעלה.</p>
+    {% elif report.tab in ['bake', 'bags', 'route'] %}
       {% include "he/admin_work_lists.html" %}
-    {% elif report.tab != 'customers' %}
+    {% elif report.tab == 'customers' %}
       <form class="admin-filter report-range" method="get" action="/admin/reports">
         <input type="hidden" name="lang" value="he">
-        <input type="hidden" name="tab" value="{{ report.tab }}">
-        {% if report.tab == 'products' %}
-          <input type="hidden" name="sort" value="{{ report.sort }}">
-          {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
-        {% endif %}
+        <input type="hidden" name="tab" value="customers">
+        <input type="hidden" name="who" value="{{ report.who }}">
         <label>
           <span>טווח</span>
           <select name="range" data-report-range>
@@ -50,20 +41,83 @@
         </div>
         <button class="pay-button print-list" type="submit">הצגה</button>
       </form>
-      <p class="admin-muted">נכללות הזמנות שלא בוטלו, שמועד המשלוח שלהן כבר הגיע. ההכנסות לפי הסכום שנשמר בהזמנה.</p>
-
+      <p class="admin-muted">לפי הזמנות שלא בוטלו ושתאריך המשלוח שלהן כבר הגיע. אורחים מקובצים לפי טלפון.</p>
+      <nav class="report-tabs" aria-label="סינון לקוחות">
+        <a href="{{ href_who_all }}" {% if report.who == 'all' %}aria-current="page"{% endif %}>כל הלקוחות</a>
+        <a href="{{ href_who_regular }}" {% if report.who == 'regular' %}aria-current="page"{% endif %}>לקוחות קבועים</a>
+        <a href="{{ href_who_lapsed }}" {% if report.who == 'lapsed' %}aria-current="page"{% endif %}>קבוע · מעל חודשיים ללא הזמנה</a>
+      </nav>
       {% if report.needs_dates %}
-        <p>בחרו תאריך התחלה ותאריך סיום.</p>
+        <p>בחרו תאריך התחלה וסיום.</p>
+      {% elif report.customers %}
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>שם</th>
+                <th>הזמנות</th>
+                <th>משלוח אחרון</th>
+                <th>סטטוס</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in report.customers %}
+                <tr>
+                  <td>{{ row.name }}{% if row.guest and row.phone %} · {{ row.phone }}{% endif %}</td>
+                  <td>{{ row.orders }}</td>
+                  <td>{{ row.last|delivery_label(lang) }}</td>
+                  <td>
+                    {% if row.lapsed %}
+                      <span class="report-flag">🔴 קבוע · מעל חודשיים ללא הזמנה</span>
+                    {% elif row.regular %}
+                      לקוח קבוע
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>אין לקוחות מתאימים.</p>
+      {% endif %}
+    {% else %}
+      <form class="admin-filter report-range" method="get" action="/admin/reports">
+        <input type="hidden" name="lang" value="he">
+        <input type="hidden" name="tab" value="{{ report.tab }}">
+        {% if report.tab == 'products' %}
+          <input type="hidden" name="sort" value="{{ report.sort }}">
+          {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
+        {% endif %}
+        <fieldset>
+          <legend>תאריכי משלוח (ניתן לבחור יותר מאחד)</legend>
+          <div class="report-delivery-dates">
+            {% for day in work_dates %}
+              <label>
+                <input type="checkbox" name="date" value="{{ day.isoformat() }}" {% if day in report.delivery_days %}checked{% endif %}>
+                {{ day|delivery_label(lang) }}
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button class="pay-button print-list" type="submit">הצגה</button>
+      </form>
+      <p class="admin-muted">הזמנות שלא בוטלו לתאריכי המשלוח שנבחרו. הכנסות לפי הסכום שנשמר בהזמנה.</p>
+
+      {% if report.needs_delivery_dates %}
+        <p>בחרו לפחות תאריך משלוח אחד.</p>
       {% elif report.revenue.orders == 0 %}
-        <p>אין הזמנות בטווח התאריכים שנבחר.</p>
+        <p>אין הזמנות בתאריכים שנבחרו.</p>
       {% elif report.tab == 'revenue' %}
         <div class="report-metrics">
           <article>
-            <p>סך הכנסות</p>
+            <p>סה״כ הכנסות</p>
             <strong>{{ report.revenue.total|money }}</strong>
           </article>
           <article>
-            <p>מספר הזמנות</p>
+            <p>הזמנות</p>
             <strong>{{ report.revenue.orders }}</strong>
           </article>
           <article>
@@ -72,7 +126,7 @@
           </article>
         </div>
         {% if report.revenue.bars %}
-          <ul class="report-bars" aria-label="הכנסות לפי יום שישי">
+          <ul class="report-bars" aria-label="הכנסות לפי משלוח">
             {% for row in report.revenue.bars %}
               <li>
                 <span>{{ row.day|delivery_label(lang) }}</span>
@@ -86,10 +140,10 @@
           <table class="admin-table">
             <thead>
               <tr>
-                <th>תאריך המשלוח</th>
+                <th>תאריך משלוח</th>
                 <th>הכנסות</th>
-                <th>מספר הזמנות</th>
-                <th>מספר מוצרים</th>
+                <th>הזמנות</th>
+                <th>יחידות</th>
               </tr>
             </thead>
             <tbody>
@@ -128,14 +182,12 @@
         <form class="admin-filter" method="get" action="/admin/reports">
           <input type="hidden" name="lang" value="he">
           <input type="hidden" name="tab" value="products">
-          <input type="hidden" name="range" value="{{ report.preset }}">
           <input type="hidden" name="sort" value="{{ report.sort }}">
-          {% if report.preset == 'custom' and report.start and report.end %}
-            <input type="hidden" name="start" value="{{ report.start.isoformat() }}">
-            <input type="hidden" name="end" value="{{ report.end.isoformat() }}">
-          {% endif %}
+          {% for day in report.delivery_days %}
+            <input type="hidden" name="date" value="{{ day.isoformat() }}">
+          {% endfor %}
           <label>
-            <span>מוצר לפי יום שישי</span>
+            <span>מוצר אחד לפי משלוח</span>
             <select name="product" onchange="this.form.submit()">
               <option value="">כל המוצרים</option>
               {% for row in report.products %}
@@ -145,13 +197,13 @@
           </label>
         </form>
         {% if report.product_id %}
-          <h2>{% if report.selected_product %}{{ report.selected_product.name }}{% else %}המוצר{% endif %} לפי יום שישי</h2>
+          <h2>{% if report.selected_product %}{{ report.selected_product.name }}{% else %}מוצר{% endif %} לפי משלוח</h2>
           {% if report.product_fridays %}
             <div class="admin-table-wrap">
               <table class="admin-table">
                 <thead>
                   <tr>
-                    <th>תאריך המשלוח</th>
+                    <th>תאריך משלוח</th>
                     <th>כמות</th>
                     <th>הכנסות</th>
                   </tr>
@@ -168,50 +220,9 @@
               </table>
             </div>
           {% else %}
-            <p>אין הזמנות בטווח התאריכים שנבחר.</p>
+            <p>אין הזמנות בתאריכים שנבחרו.</p>
           {% endif %}
         {% endif %}
-      {% endif %}
-    {% else %}
-      <p class="admin-muted">הסיווג לפי כל ההזמנות שלא בוטלו ושמועד המשלוח שלהן כבר הגיע. הזמנות אורח נספרות לפי מספר טלפון.</p>
-      <nav class="report-tabs" aria-label="סינון לקוחות">
-        <a href="{{ href_who_all }}" {% if report.who == 'all' %}aria-current="page"{% endif %}>כל הלקוחות</a>
-        <a href="{{ href_who_regular }}" {% if report.who == 'regular' %}aria-current="page"{% endif %}>לקוחות קבועים</a>
-        <a href="{{ href_who_lapsed }}" {% if report.who == 'lapsed' %}aria-current="page"{% endif %}>קבועים ללא הזמנה בחודשיים</a>
-      </nav>
-      {% if report.customers %}
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>שם</th>
-                <th>הזמנות</th>
-                <th>משלוח אחרון</th>
-                <th>סטטוס</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in report.customers %}
-                <tr>
-                  <td>{{ row.name }}{% if row.guest and row.phone %} · {{ row.phone }}{% endif %}</td>
-                  <td>{{ row.orders }}</td>
-                  <td>{{ row.last|delivery_label(lang) }}</td>
-                  <td>
-                    {% if row.lapsed %}
-                      <span class="report-flag">🔴 קבוע · מעל חודשיים ללא הזמנה</span>
-                    {% elif row.regular %}
-                      לקוח קבוע
-                    {% else %}
-                      —
-                    {% endif %}
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p>אין לקוחות תואמים.</p>
       {% endif %}
     {% endif %}
 

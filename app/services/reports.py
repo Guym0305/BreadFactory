@@ -89,6 +89,12 @@ def _eligible(order: Order, today: date, start: date | None = None, end: date | 
     return True
 
 
+def _eligible_delivery_days(order: Order, days: set[date]) -> bool:
+    if _status_name(order) == OrderStatus.CANCELLED.value:
+        return False
+    return _as_date(order.delivery_date) in days
+
+
 def _load_orders(db: Session) -> list[Order]:
     rows = (
         db.query(Order)
@@ -127,6 +133,7 @@ def build_report(
     who: str,
     lang: str,
     today: date | None = None,
+    delivery_days: list[date] | None = None,
 ) -> dict:
     current = today or bakery_now().date()
     chosen_tab = tab if tab in REPORT_TABS else "revenue"
@@ -134,25 +141,36 @@ def build_report(
     chosen_who = who if who in CUSTOMER_FILTERS else "all"
     chosen_preset, range_start, range_end = bounds_for(preset, current, start, end)
     orders = _load_orders(db)
-    period = (
-        [order for order in orders if _eligible(order, current, range_start, range_end)]
-        if range_start is not None and range_end is not None
-        else []
-    )
     report = {
         "tab": chosen_tab,
         "preset": chosen_preset,
         "start": range_start,
         "end": range_end,
-        "needs_dates": chosen_preset == "custom" and (range_start is None or range_end is None),
+        "needs_dates": False,
+        "needs_delivery_dates": False,
+        "delivery_days": sorted(set(delivery_days or [])),
         "sort": chosen_sort,
         "product_id": product_id,
         "who": chosen_who,
         "today": current,
     }
     if chosen_tab == "customers":
+        report["needs_dates"] = chosen_preset == "custom" and (range_start is None or range_end is None)
+        period = (
+            [order for order in orders if _eligible(order, current, range_start, range_end)]
+            if range_start is not None and range_end is not None
+            else []
+        )
         report["customers"] = _customers(orders, current, chosen_who)
+        report["revenue"] = _revenue(period)
+        report["products"] = _products(period, lang, chosen_sort)
         return report
+    day_set = set(delivery_days or [])
+    if not day_set:
+        period: list[Order] = []
+        report["needs_delivery_dates"] = True
+    else:
+        period = [order for order in orders if _eligible_delivery_days(order, day_set)]
     report["revenue"] = _revenue(period)
     report["products"] = _products(period, lang, chosen_sort)
     report["product_fridays"] = _product_fridays(period, product_id)

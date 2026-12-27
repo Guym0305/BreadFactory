@@ -28,7 +28,7 @@
     {% endif %}
 
     {% if lines %}
-    <form class="order-form" action="/checkout" method="post" data-remaining="{{ slot.remaining if slot else 0 }}" data-one-loaf="1 loaf" data-many-loaves="{n} loaves" data-choose-loaf="Choose at least one loaf." data-choose-payment="Choose how you will pay." data-enter-payment-other="Enter how you will pay." data-delivery-label="Delivery" data-pickup-label="Pickup">
+    <form class="order-form" action="/checkout" method="post" data-remaining="{{ slot.remaining if slot else 0 }}" data-one-loaf="1 unit" data-many-loaves="{n} units" data-choose-loaf="Choose at least one item." data-choose-payment="Choose how you will pay." data-enter-payment-other="Enter how you will pay." data-delivery-label="Delivery" data-pickup-label="Pickup">
       <button class="pay-button cart-default-submit" type="submit" tabindex="-1" aria-hidden="true">Place order</button>
       <input type="hidden" name="lang" value="en">
       <input type="hidden" name="delivery_date" value="{{ slot.date if slot else delivery_date }}">
@@ -64,7 +64,7 @@
           {% endfor %}
         </div>
         <div class="order-bar cart-summary">
-          <p><span data-count>0 loaves</span></p>
+          <p><span data-count>0 units</span></p>
           <p><span data-total>₪0</span></p>
           <button class="text-button" type="submit" formaction="/cart/update" formnovalidate data-skip-validate="true">Update cart</button>
         </div>
@@ -214,7 +214,7 @@
               <li>{{ line.quantity }} × {{ line_title(line.product, line.variant, lang) }}</li>
             {% endfor %}
           </ul>
-          <p><span data-count>0 loaves</span> · <span data-total>₪0</span></p>
+          <p><span data-count>0 units</span> · <span data-total>₪0</span></p>
           <p data-fulfillment>{% if saved.get('fulfillment') == 'pickup' %}Pickup{% elif saved.get('fulfillment') == 'delivery' %}Delivery{% endif %}</p>
           <p class="meta">Delivery and pickup are free.</p>
         </div>

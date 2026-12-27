@@ -1,0 +1,44 @@
+<ul class="report-menu" aria-label="{% if lang == 'he' %}דוחות ורשימות{% else %}Reports and work lists{% endif %}">
+  <li>
+    <a href="{{ href_orders }}" {% if report.tab == 'orders' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}הזמנות{% else %}Orders{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}כל ההזמנות לפי תאריך משלוח{% else %}All orders by delivery date{% endif %}</span>
+    </a>
+  </li>
+  <li>
+    <a href="{{ href_bake }}" {% if report.tab == 'bake' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}רשימה לאפייה{% else %}Baking list{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}כמויות לאפייה ליום משלוח{% else %}Quantities to bake for one delivery{% endif %}</span>
+    </a>
+  </li>
+  <li>
+    <a href="{{ href_bags }}" {% if report.tab == 'bags' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}רשימה להרכבת שקיות{% else %}Bag list{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}הרכבת שקיות לפי אזור{% else %}Bag assembly by area{% endif %}</span>
+    </a>
+  </li>
+  <li>
+    <a href="{{ href_route }}" {% if report.tab == 'route' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}רשימה למשלוחים{% else %}Delivery list{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}סדר משלוחים ליום המשלוח{% else %}Delivery route for one day{% endif %}</span>
+    </a>
+  </li>
+  <li>
+    <a href="{{ href_revenue }}" {% if report.tab == 'revenue' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}הכנסות{% else %}Revenue{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}סיכום הכנסות לתאריכי משלוח שנבחרו{% else %}Revenue for selected delivery dates{% endif %}</span>
+    </a>
+  </li>
+  <li>
+    <a href="{{ href_products }}" {% if report.tab == 'products' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}מכירות לפי מוצר{% else %}Sales by product{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}פירוט מכירות לפי מוצר{% else %}Units and revenue per product{% endif %}</span>
+    </a>
+  </li>
+  <li>
+    <a href="{{ href_customers }}" {% if report.tab == 'customers' %}aria-current="page"{% endif %}>
+      <span class="report-menu-label">{% if lang == 'he' %}לקוחות{% else %}Customers{% endif %}</span>
+      <span class="report-menu-desc">{% if lang == 'he' %}לקוחות קבועים ונעדרים{% else %}Regular and lapsed customers{% endif %}</span>
+    </a>
+  </li>
+</ul>

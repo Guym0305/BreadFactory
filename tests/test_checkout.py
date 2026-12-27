@@ -208,8 +208,8 @@ def main() -> None:
             },
         )
         expect(added.status_code == 200, "add to cart did not return to the bake")
-        expect("Added to your cart." in added.text, "added confirmation missing")
-        expect("1 loaf in your cart" in added.text, "cart quantity missing on the loaf")
+        expect("banner-cart-added" in added.text and "Added to your cart." in added.text, "added confirmation missing")
+        expect("1 unit in your cart" in added.text, "cart quantity missing on the product")
         expect('class="cart-count">1<' in added.text, "header cart count missing")
         limited = SessionLocal()
         try:
@@ -229,7 +229,7 @@ def main() -> None:
             },
         )
         expect(over_limit.status_code == 400, "product limit was ignored")
-        expect("There is not enough of that item for this delivery." in over_limit.text, "product limit message missing")
+        expect("nothing was added to your cart" in over_limit.text.lower(), "product limit message missing")
         cleared = SessionLocal()
         try:
             row = cleared.query(Product).filter(Product.id == product_id).one()
@@ -275,7 +275,7 @@ def main() -> None:
         expect("לחם מחמצת כוסמין מלא 100%" in hebrew_bake.text, "hebrew product title is missing")
         expect("חלה מחמצת" in hebrew_bake.text, "hebrew challah title is missing")
         expect("20% קמח מלא, ללא שמרים תעשתיים." in hebrew_bake.text, "hebrew challah description missing")
-        expect("כיכר אחת בסל" in hebrew_bake.text, "hebrew cart quantity missing")
+        expect("יחידה אחת בסל" in hebrew_bake.text, "hebrew cart quantity missing")
         expect("לא נספר במכסה הכללית." not in hebrew_bake.text, "hebrew capacity note should stay off the menu")
         hebrew_cart = client.get("/cart?lang=he")
         expect("אמצעי תשלום" in hebrew_cart.text, "hebrew payment picker is missing")
@@ -730,10 +730,10 @@ def main() -> None:
         admin_page = client.get("/admin?lang=en")
         expect(admin_page.status_code == 200, "admin page missing")
         expect("Bakery desk" in admin_page.text, "admin desk copy missing")
-        expect("Orders" in admin_page.text, "orders action missing")
+        expect("Reports and work lists" in admin_page.text, "reports action missing")
         expect("Products" in admin_page.text, "products action missing")
         expect("Customers" in admin_page.text, "customers action missing")
-        expect("Delivery list" in admin_page.text, "delivery action missing")
+        expect("/admin/orders" not in admin_page.text, "orders link should live under reports")
 
         orders_page = client.get("/admin/orders?lang=en")
         expect(orders_page.status_code == 200, "orders page missing")

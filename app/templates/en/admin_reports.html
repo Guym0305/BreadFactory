@@ -6,28 +6,19 @@
   <section class="shell confirm admin-desk">
     <p class="kicker">Admin</p>
     <p class="no-print"><a class="pay-button" href="/admin?lang=en">Back to admin</a></p>
-    <h1>Reports</h1>
-    <nav class="report-tabs" aria-label="Work lists">
-      <a href="{{ href_bake }}" {% if report.tab == 'bake' %}aria-current="page"{% endif %}>Baking list</a>
-      <a href="{{ href_bags }}" {% if report.tab == 'bags' %}aria-current="page"{% endif %}>Bag list</a>
-      <a href="{{ href_route }}" {% if report.tab == 'route' %}aria-current="page"{% endif %}>Delivery list</a>
-    </nav>
-    <nav class="report-tabs" aria-label="Reports">
-      <a href="{{ href_revenue }}" {% if report.tab == 'revenue' %}aria-current="page"{% endif %}>Revenue</a>
-      <a href="{{ href_products }}" {% if report.tab == 'products' %}aria-current="page"{% endif %}>Sales by product</a>
-      <a href="{{ href_customers }}" {% if report.tab == 'customers' %}aria-current="page"{% endif %}>Customers</a>
-    </nav>
+    <h1>Reports and work lists</h1>
 
-    {% if report.tab in ['bake', 'bags', 'route'] %}
+    {% include "partials/admin_report_menu.html" %}
+
+    {% if report.tab == 'menu' %}
+      <p class="admin-muted">Choose a report or work list from the menu above.</p>
+    {% elif report.tab in ['bake', 'bags', 'route'] %}
       {% include "en/admin_work_lists.html" %}
-    {% elif report.tab != 'customers' %}
+    {% elif report.tab == 'customers' %}
       <form class="admin-filter report-range" method="get" action="/admin/reports">
         <input type="hidden" name="lang" value="en">
-        <input type="hidden" name="tab" value="{{ report.tab }}">
-        {% if report.tab == 'products' %}
-          <input type="hidden" name="sort" value="{{ report.sort }}">
-          {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
-        {% endif %}
+        <input type="hidden" name="tab" value="customers">
+        <input type="hidden" name="who" value="{{ report.who }}">
         <label>
           <span>Range</span>
           <select name="range" data-report-range>
@@ -50,12 +41,75 @@
         </div>
         <button class="pay-button print-list" type="submit">Show</button>
       </form>
-      <p class="admin-muted">Includes orders that were not cancelled and whose delivery date has arrived. Revenue uses the amount saved on the order.</p>
-
+      <p class="admin-muted">Non-cancelled orders whose delivery date has already passed. Guest orders are grouped by phone.</p>
+      <nav class="report-tabs" aria-label="Customer filter">
+        <a href="{{ href_who_all }}" {% if report.who == 'all' %}aria-current="page"{% endif %}>All customers</a>
+        <a href="{{ href_who_regular }}" {% if report.who == 'regular' %}aria-current="page"{% endif %}>Regular customers</a>
+        <a href="{{ href_who_lapsed }}" {% if report.who == 'lapsed' %}aria-current="page"{% endif %}>Regular, no order for two months</a>
+      </nav>
       {% if report.needs_dates %}
         <p>Choose a start date and an end date.</p>
+      {% elif report.customers %}
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Orders</th>
+                <th>Last delivery</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in report.customers %}
+                <tr>
+                  <td>{{ row.name }}{% if row.guest and row.phone %} · {{ row.phone }}{% endif %}</td>
+                  <td>{{ row.orders }}</td>
+                  <td>{{ row.last|delivery_label(lang) }}</td>
+                  <td>
+                    {% if row.lapsed %}
+                      <span class="report-flag">🔴 Regular · no order for over two months</span>
+                    {% elif row.regular %}
+                      Regular customer
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>No matching customers.</p>
+      {% endif %}
+    {% else %}
+      <form class="admin-filter report-range" method="get" action="/admin/reports">
+        <input type="hidden" name="lang" value="en">
+        <input type="hidden" name="tab" value="{{ report.tab }}">
+        {% if report.tab == 'products' %}
+          <input type="hidden" name="sort" value="{{ report.sort }}">
+          {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
+        {% endif %}
+        <fieldset>
+          <legend>Delivery dates (select one or more)</legend>
+          <div class="report-delivery-dates">
+            {% for day in work_dates %}
+              <label>
+                <input type="checkbox" name="date" value="{{ day.isoformat() }}" {% if day in report.delivery_days %}checked{% endif %}>
+                {{ day|delivery_label(lang) }}
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button class="pay-button print-list" type="submit">Show</button>
+      </form>
+      <p class="admin-muted">Non-cancelled orders for the selected delivery dates. Revenue uses the amount saved on the order.</p>
+
+      {% if report.needs_delivery_dates %}
+        <p>Choose at least one delivery date.</p>
       {% elif report.revenue.orders == 0 %}
-        <p>No orders in the selected dates.</p>
+        <p>No orders on the selected dates.</p>
       {% elif report.tab == 'revenue' %}
         <div class="report-metrics">
           <article>
@@ -72,7 +126,7 @@
           </article>
         </div>
         {% if report.revenue.bars %}
-          <ul class="report-bars" aria-label="Revenue by Friday">
+          <ul class="report-bars" aria-label="Revenue by delivery date">
             {% for row in report.revenue.bars %}
               <li>
                 <span>{{ row.day|delivery_label(lang) }}</span>
@@ -89,7 +143,7 @@
                 <th>Delivery date</th>
                 <th>Revenue</th>
                 <th>Orders</th>
-                <th>Products</th>
+                <th>Units</th>
               </tr>
             </thead>
             <tbody>
@@ -128,14 +182,12 @@
         <form class="admin-filter" method="get" action="/admin/reports">
           <input type="hidden" name="lang" value="en">
           <input type="hidden" name="tab" value="products">
-          <input type="hidden" name="range" value="{{ report.preset }}">
           <input type="hidden" name="sort" value="{{ report.sort }}">
-          {% if report.preset == 'custom' and report.start and report.end %}
-            <input type="hidden" name="start" value="{{ report.start.isoformat() }}">
-            <input type="hidden" name="end" value="{{ report.end.isoformat() }}">
-          {% endif %}
+          {% for day in report.delivery_days %}
+            <input type="hidden" name="date" value="{{ day.isoformat() }}">
+          {% endfor %}
           <label>
-            <span>One product by Friday</span>
+            <span>One product by delivery date</span>
             <select name="product" onchange="this.form.submit()">
               <option value="">All products</option>
               {% for row in report.products %}
@@ -145,7 +197,7 @@
           </label>
         </form>
         {% if report.product_id %}
-          <h2>{% if report.selected_product %}{{ report.selected_product.name }}{% else %}Product{% endif %} by Friday</h2>
+          <h2>{% if report.selected_product %}{{ report.selected_product.name }}{% else %}Product{% endif %} by delivery date</h2>
           {% if report.product_fridays %}
             <div class="admin-table-wrap">
               <table class="admin-table">
@@ -168,50 +220,9 @@
               </table>
             </div>
           {% else %}
-            <p>No orders in the selected dates.</p>
+            <p>No orders on the selected dates.</p>
           {% endif %}
         {% endif %}
-      {% endif %}
-    {% else %}
-      <p class="admin-muted">Status uses every order that was not cancelled and whose delivery date has arrived. Guest orders are counted by phone number.</p>
-      <nav class="report-tabs" aria-label="Customer filter">
-        <a href="{{ href_who_all }}" {% if report.who == 'all' %}aria-current="page"{% endif %}>All customers</a>
-        <a href="{{ href_who_regular }}" {% if report.who == 'regular' %}aria-current="page"{% endif %}>Regular customers</a>
-        <a href="{{ href_who_lapsed }}" {% if report.who == 'lapsed' %}aria-current="page"{% endif %}>Regular, no order for two months</a>
-      </nav>
-      {% if report.customers %}
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Orders</th>
-                <th>Last delivery</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in report.customers %}
-                <tr>
-                  <td>{{ row.name }}{% if row.guest and row.phone %} · {{ row.phone }}{% endif %}</td>
-                  <td>{{ row.orders }}</td>
-                  <td>{{ row.last|delivery_label(lang) }}</td>
-                  <td>
-                    {% if row.lapsed %}
-                      <span class="report-flag">🔴 Regular · no order for over two months</span>
-                    {% elif row.regular %}
-                      Regular customer
-                    {% else %}
-                      —
-                    {% endif %}
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p>No matching customers.</p>
       {% endif %}
     {% endif %}
 

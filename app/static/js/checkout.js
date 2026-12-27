@@ -65,8 +65,8 @@
       inputs.forEach((input) => {
         amount += Number(input.dataset.price) * valueOf(input);
       });
-      const one = form.dataset.oneLoaf || "1 loaf";
-      const many = form.dataset.manyLoaves || "{n} loaves";
+      const one = form.dataset.oneLoaf || "1 unit";
+      const many = form.dataset.manyLoaves || "{n} units";
       const countText = loaves === 1 ? one : many.replaceAll("{n}", String(loaves));
       const totalText = `₪${Number.isInteger(amount) ? amount.toFixed(0) : amount.toFixed(2)}`;
       counts.forEach((node) => {
@@ -178,7 +178,7 @@
       clearPaymentError();
       if (used() < 1) {
         event.preventDefault();
-        showFormMessage(form.dataset.chooseLoaf || "Choose at least one loaf.");
+        showFormMessage(form.dataset.chooseLoaf || "Choose at least one item.");
         return;
       }
       const method = selectedPayment();
