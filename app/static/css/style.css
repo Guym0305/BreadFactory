@@ -573,6 +573,11 @@ h1.brand-display {
 
 .delivery-picker-form {
   margin-bottom: 1.25rem;
+  max-width: none;
+}
+
+.delivery-picker-form.admin-filter {
+  display: block;
 }
 
 .delivery-picker {
@@ -603,6 +608,11 @@ h1.brand-display {
   cursor: pointer;
 }
 
+.delivery-picker-panel[hidden],
+.delivery-picker-backdrop[hidden] {
+  display: none !important;
+}
+
 .delivery-picker-panel {
   position: absolute;
   z-index: 20;
@@ -611,6 +621,7 @@ h1.brand-display {
   inset-inline-end: 0;
   max-height: min(16rem, 50vh);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 0.35rem 0;
   background: var(--color-paper);
   border: 1px solid var(--color-gold);
@@ -618,7 +629,12 @@ h1.brand-display {
   box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
 }
 
+.delivery-picker-backdrop {
+  display: none;
+}
+
 .delivery-picker-option {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -666,6 +682,39 @@ h1.brand-display {
 .delivery-picker-text {
   flex: 1;
   line-height: 1.35;
+}
+
+.delivery-picker-form .delivery-picker .pay-button.print-list {
+  flex: 0 1 auto;
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .delivery-picker-toggle,
+  .delivery-picker-form .delivery-picker .pay-button.print-list {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .delivery-picker-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 199;
+    background: rgb(0 0 0 / 35%);
+  }
+
+  .delivery-picker-panel:not([hidden]) {
+    position: fixed;
+    z-index: 200;
+    inset-inline: 1rem;
+    top: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    max-height: min(70vh, 22rem);
+  }
 }
 
 .cart-when p {

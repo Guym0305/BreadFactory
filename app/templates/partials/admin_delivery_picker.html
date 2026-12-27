@@ -35,6 +35,7 @@
         {% endif %}
       </span>
     </button>
+    <div class="delivery-picker-backdrop" data-picker-backdrop hidden aria-hidden="true"></div>
     <div class="delivery-picker-panel" data-picker-panel hidden role="listbox">
       {% for day in work_dates %}
         <label class="delivery-picker-option">
@@ -55,51 +56,67 @@
 </form>
 <script>
   (function () {
-    var form = document.querySelector("[data-delivery-picker-form]");
-    if (!form) return;
-    var root = form.querySelector("[data-delivery-picker]");
-    var toggle = form.querySelector("[data-picker-toggle]");
-    var panel = form.querySelector("[data-picker-panel]");
-    var summary = form.querySelector("[data-picker-summary]");
-    var options = form.querySelectorAll("[data-picker-option]");
-    if (!toggle || !panel || !summary) return;
+    document.querySelectorAll("[data-delivery-picker-form]").forEach(function (form) {
+      var root = form.querySelector("[data-delivery-picker]");
+      var toggle = form.querySelector("[data-picker-toggle]");
+      var panel = form.querySelector("[data-picker-panel]");
+      var backdrop = form.querySelector("[data-picker-backdrop]");
+      var summary = form.querySelector("[data-picker-summary]");
+      var options = form.querySelectorAll("[data-picker-option]");
+      if (!toggle || !panel || !summary) return;
 
-    var chooseText = form.dataset.pickerEmpty || "Choose dates";
-    var manyWord = form.dataset.pickerMany || "dates selected";
+      var chooseText = form.dataset.pickerEmpty || "Choose dates";
+      var manyWord = form.dataset.pickerMany || "dates selected";
 
-    function labelFor(input) {
-      var row = input.closest(".delivery-picker-option");
-      var text = row ? row.querySelector(".delivery-picker-text") : null;
-      return text ? text.textContent.trim() : "";
-    }
-
-    function refreshSummary() {
-      var checked = Array.from(options).filter(function (el) { return el.checked; });
-      if (checked.length === 0) {
-        summary.textContent = chooseText;
-      } else if (checked.length === 1) {
-        summary.textContent = labelFor(checked[0]);
-      } else {
-        summary.textContent = checked.length + " " + manyWord;
+      function labelFor(input) {
+        var row = input.closest(".delivery-picker-option");
+        var text = row ? row.querySelector(".delivery-picker-text") : null;
+        return text ? text.textContent.trim() : "";
       }
-    }
 
-    toggle.addEventListener("click", function () {
-      var open = panel.hidden;
-      panel.hidden = !open;
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-
-    options.forEach(function (input) {
-      input.addEventListener("change", refreshSummary);
-    });
-
-    document.addEventListener("click", function (event) {
-      if (panel.hidden || !root) return;
-      if (!root.contains(event.target)) {
-        panel.hidden = true;
-        toggle.setAttribute("aria-expanded", "false");
+      function refreshSummary() {
+        var checked = Array.from(options).filter(function (el) { return el.checked; });
+        if (checked.length === 0) {
+          summary.textContent = chooseText;
+        } else if (checked.length === 1) {
+          summary.textContent = labelFor(checked[0]);
+        } else {
+          summary.textContent = checked.length + " " + manyWord;
+        }
       }
+
+      function setOpen(open) {
+        panel.hidden = !open;
+        if (backdrop) {
+          backdrop.hidden = !open;
+        }
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+
+      toggle.addEventListener("click", function () {
+        setOpen(panel.hidden);
+      });
+
+      if (backdrop) {
+        backdrop.addEventListener("click", function () {
+          setOpen(false);
+        });
+      }
+
+      options.forEach(function (input) {
+        input.addEventListener("change", refreshSummary);
+      });
+
+      form.addEventListener("submit", function () {
+        setOpen(false);
+      });
+
+      document.addEventListener("click", function (event) {
+        if (panel.hidden || !root) return;
+        if (!root.contains(event.target)) {
+          setOpen(false);
+        }
+      });
     });
   })();
 </script>
