@@ -114,6 +114,14 @@
           next -= overflow;
         }
       }
+      const productId = input.dataset.productId;
+      const maxTotal = Number(input.dataset.maxTotal);
+      if (productId && !Number.isNaN(maxTotal)) {
+        const siblingQty = inputs
+          .filter((other) => other !== input && other.dataset.productId === productId)
+          .reduce((sum, other) => sum + valueOf(other), 0);
+        next = Math.min(next, Math.max(maxTotal - siblingQty, 0));
+      }
       input.value = String(Math.max(Math.min(next, lineMax(input)), 0));
       render();
     };
@@ -167,6 +175,37 @@
       true,
     );
 
+    const productTotals = () => {
+      const totals = new Map();
+      inputs.forEach((input) => {
+        const productId = input.dataset.productId;
+        if (!productId) {
+          return;
+        }
+        totals.set(productId, (totals.get(productId) || 0) + valueOf(input));
+      });
+      return totals;
+    };
+
+    const overProductLimit = () => {
+      let bad = null;
+      inputs.forEach((input) => {
+        if (bad) {
+          return;
+        }
+        const productId = input.dataset.productId;
+        const maxTotal = Number(input.dataset.maxTotal);
+        if (!productId || Number.isNaN(maxTotal)) {
+          return;
+        }
+        const total = productTotals().get(productId) || 0;
+        if (total > maxTotal) {
+          bad = { input, maxTotal };
+        }
+      });
+      return bad;
+    };
+
     form.addEventListener("submit", (event) => {
       const submitter = event.submitter;
       if (submitter && submitter.dataset.skipValidate === "true") {
@@ -176,6 +215,17 @@
         message.textContent = "";
       }
       clearPaymentError();
+      const over = overProductLimit();
+      if (over) {
+        event.preventDefault();
+        showFormMessage(
+          form.dataset.productLimit
+            ? form.dataset.productLimit.replace("{n}", String(over.maxTotal))
+            : `You can order at most ${over.maxTotal} of this item for this delivery.`,
+        );
+        over.input.focus();
+        return;
+      }
       if (used() < 1) {
         event.preventDefault();
         showFormMessage(form.dataset.chooseLoaf || "Choose at least one item.");
@@ -255,6 +305,16 @@
       });
     });
     input.addEventListener("input", clamp);
+    addForm.addEventListener("submit", (event) => {
+      clamp();
+      if (valueOf() > max) {
+        event.preventDefault();
+        const message = addForm.dataset.limitMessage;
+        if (message) {
+          window.alert(message.replace("{n}", String(max)));
+        }
+      }
+    });
   });
 
   document.querySelectorAll(".delivery-choice").forEach((choiceForm) => {

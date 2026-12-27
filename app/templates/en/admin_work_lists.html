@@ -1,20 +1,13 @@
-<form class="admin-filter no-print" method="get" action="/admin/reports">
-  <input type="hidden" name="lang" value="en">
-  <input type="hidden" name="tab" value="{{ report.tab }}">
-  <label>
-    <span>Delivery date</span>
-    <select name="date" onchange="this.form.submit()">
-      {% for day in work_dates %}
-        <option value="{{ day.isoformat() }}" {% if work_date == day %}selected{% endif %}>{{ day|delivery_label(lang) }}</option>
-      {% endfor %}
-    </select>
-  </label>
-</form>
 <p class="no-print"><button type="button" class="pay-button print-list" onclick="window.print()">Print this list</button></p>
 
-{% if report.tab == 'bake' %}
+{% if report.needs_delivery_dates %}
+  <p>Choose at least one delivery date.</p>
+{% elif report.tab == 'bake' %}
   <h2>Baking list</h2>
-  <p class="lede">{{ work_date|delivery_label(lang) }} · {{ piece_count }} pieces</p>
+  <p class="lede">
+    {% for day in selected_delivery_days %}{{ day|delivery_label(lang) }}{% if not loop.last %}, {% endif %}{% endfor %}
+    · {{ piece_count }} units
+  </p>
   {% if bake_groups %}
     {% for group in bake_groups %}
       {% if group.kind != 'room' %}
@@ -30,11 +23,14 @@
       </ul>
     {% endfor %}
   {% else %}
-    <p>No orders for this delivery date.</p>
+    <p>No orders on the selected dates.</p>
   {% endif %}
 {% elif report.tab == 'bags' %}
   <h2>Bag list</h2>
-  <p class="lede">{{ work_date|delivery_label(lang) }} · {{ order_count }} orders</p>
+  <p class="lede">
+    {% for day in selected_delivery_days %}{{ day|delivery_label(lang) }}{% if not loop.last %}, {% endif %}{% endfor %}
+    · {{ order_count }} orders
+  </p>
   {% if work_groups %}
     {% for group in work_groups %}
       <h3 class="work-kind">{{ group.city }}</h3>
@@ -66,11 +62,14 @@
       {% endfor %}
     {% endfor %}
   {% else %}
-    <p>No orders for this delivery date.</p>
+    <p>No orders on the selected dates.</p>
   {% endif %}
-{% else %}
+{% elif report.tab == 'route' %}
   <h2>Delivery list</h2>
-  <p class="lede">{{ work_date|delivery_label(lang) }} · {{ order_count }} orders</p>
+  <p class="lede">
+    {% for day in selected_delivery_days %}{{ day|delivery_label(lang) }}{% if not loop.last %}, {% endif %}{% endfor %}
+    · {{ order_count }} orders
+  </p>
   {% if work_groups %}
     <div class="admin-table-wrap">
       <table class="delivery-sheet route-sheet">
@@ -122,6 +121,6 @@
       </table>
     </div>
   {% else %}
-    <p>No orders for this delivery date.</p>
+    <p>No orders on the selected dates.</p>
   {% endif %}
 {% endif %}

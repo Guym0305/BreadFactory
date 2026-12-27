@@ -237,6 +237,34 @@ def main() -> None:
             cleared.commit()
         finally:
             cleared.close()
+        bulk_limit = SessionLocal()
+        try:
+            cookie_row = bulk_limit.query(Product).filter(Product.name_en.like("%Cookie%")).one()
+            cookie_row.delivery_limit = 2
+            bulk_limit.commit()
+            cookie_id = cookie_row.id
+        finally:
+            bulk_limit.close()
+        bulk_add = client.post(
+            "/cart/add",
+            data={
+                "lang": "en",
+                "delivery_date": day,
+                "product_id": str(cookie_id),
+                "quantity": "21",
+                "next": f"/?date={day}&lang=en",
+            },
+        )
+        expect(bulk_add.status_code == 400, "bulk add above per-delivery limit was accepted")
+        expect("nothing was added to your cart" in bulk_add.text.lower(), "bulk limit message missing")
+        expect("2 units" in bulk_add.text.lower(), "bulk limit should mention allowed units")
+        bulk_cleanup = SessionLocal()
+        try:
+            cookie_row = bulk_cleanup.query(Product).filter(Product.id == cookie_id).one()
+            cookie_row.delivery_limit = None
+            bulk_cleanup.commit()
+        finally:
+            bulk_cleanup.close()
         cart_page = client.get("/cart?lang=en")
         expect("Place order" in cart_page.text, "order form is missing")
         expect("Payment method" in cart_page.text, "payment method picker is missing")

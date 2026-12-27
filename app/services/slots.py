@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.i18n import t
 from app.models.bakery import BakerySetting, Order, OrderItem, OrderStatus, Product, utcnow
+from app.services.cart import MAX_LINE
 from app.services.errors import CheckoutError
 
 BAKERY_TZ = ZoneInfo("Asia/Jerusalem")
@@ -221,6 +222,33 @@ def reserved_product_quantities(db: Session, day: date) -> dict[int, int]:
     return totals
 
 
+def max_units_for_product(
+    db: Session,
+    day: date,
+    product: Product,
+    cart_quantities: dict[int, int],
+    *,
+    products_by_id: dict[int, Product] | None = None,
+) -> int:
+    """Maximum total units of this product allowed in the cart for one delivery."""
+    by_id = products_by_id or {product.id: product}
+    slot = find_slot(db, day)
+    cap = MAX_LINE
+    if product.delivery_limit is not None:
+        taken = reserved_product_quantities(db, day)
+        cap = min(cap, max(product.delivery_limit - taken.get(product.id, 0), 0))
+    if product.counts_toward_capacity and slot is not None:
+        cart_counted = sum(
+            qty
+            for pid, qty in cart_quantities.items()
+            if (row := by_id.get(pid)) is not None and row.counts_toward_capacity
+        )
+        current = cart_quantities.get(product.id, 0)
+        bake_cap = max(slot.remaining - (cart_counted - current), 0)
+        cap = min(cap, bake_cap)
+    return max(cap, 0)
+
+
 def assert_cart_fits(db: Session, day: date | None, quantities: dict[int, int]) -> DeliverySlot:
     """Check a basket against the general bake limit and each product limit."""
     slot = find_slot(db, day)
@@ -235,22 +263,18 @@ def assert_cart_fits(db: Session, day: date | None, quantities: dict[int, int]) 
     }
     if set(quantities) - set(products):
         raise CheckoutError(t("unavailable"))
-    taken = reserved_product_quantities(db, slot.date)
     counted = 0
     for product_id, quantity in quantities.items():
         product = products[product_id]
         if product.counts_toward_capacity:
             counted += quantity
-        limit = product.delivery_limit
-        if limit is None:
-            continue
-        left = limit - taken.get(product_id, 0)
-        if quantity > left:
-            if left <= 0:
+        allowed = max_units_for_product(db, slot.date, product, quantities, products_by_id=products)
+        if quantity > allowed:
+            if allowed <= 0:
                 raise CheckoutError(t("product_sold_out"))
-            if left == 1:
+            if allowed == 1:
                 raise CheckoutError(t("product_one_left"))
-            raise CheckoutError(t("product_n_left", n=left))
+            raise CheckoutError(t("product_n_left", n=allowed))
     if counted > slot.remaining:
         if slot.remaining <= 0:
             raise CheckoutError(t("fully_booked"))

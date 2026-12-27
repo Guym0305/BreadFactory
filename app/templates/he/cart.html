@@ -28,7 +28,7 @@
     {% endif %}
 
     {% if lines %}
-    <form class="order-form" action="/checkout" method="post" data-remaining="{{ slot.remaining if slot else 0 }}" data-one-loaf="יחידה אחת" data-many-loaves="{n} יחידות" data-choose-loaf="בחרו לפחות יחידה אחת." data-choose-payment="בחרו איך תשלמו." data-enter-payment-other="הזינו איך תשלמו." data-delivery-label="משלוח" data-pickup-label="איסוף עצמי">
+    <form class="order-form" action="/checkout" method="post" data-remaining="{{ slot.remaining if slot else 0 }}" data-one-loaf="יחידה אחת" data-many-loaves="{n} יחידות" data-choose-loaf="בחרו לפחות יחידה אחת." data-choose-payment="בחרו איך תשלמו." data-enter-payment-other="הזינו איך תשלמו." data-delivery-label="משלוח" data-pickup-label="איסוף עצמי" data-product-limit="ניתן להזמין עד {n} יחידות מהפריט הזה למשלוח הזה.">
       <button class="pay-button cart-default-submit" type="submit" tabindex="-1" aria-hidden="true">שליחת הזמנה</button>
       <input type="hidden" name="lang" value="he">
       <input type="hidden" name="delivery_date" value="{{ slot.date if slot else delivery_date }}">
@@ -50,7 +50,7 @@
                 <div class="cart-line-actions">
                   <div class="qty">
                     <button type="button" class="step" data-dir="-1" aria-label="הפחתה של {{ line_title(line.product, line.variant, lang) }}">−</button>
-                    <input class="qty-input" type="number" name="qty_{{ line.product.id }}{% if line.variant %}_{{ line.variant }}{% endif %}" value="{{ line.quantity }}" min="0" max="{{ line.max_quantity }}" inputmode="numeric" data-price="{{ line.product.price }}" data-name="{{ line_title(line.product, line.variant, lang) }}" data-saved="{{ line.quantity }}" data-counts="{{ 1 if line.product.counts_toward_capacity else 0 }}" aria-label="כמות של {{ line_title(line.product, line.variant, lang) }}">
+                    <input class="qty-input" type="number" name="qty_{{ line.product.id }}{% if line.variant %}_{{ line.variant }}{% endif %}" value="{{ line.quantity }}" min="0" max="{{ line.max_quantity }}" inputmode="numeric" data-price="{{ line.product.price }}" data-name="{{ line_title(line.product, line.variant, lang) }}" data-saved="{{ line.quantity }}" data-counts="{{ 1 if line.product.counts_toward_capacity else 0 }}" data-product-id="{{ line.product.id }}" data-max-total="{{ line.max_total }}" aria-label="כמות של {{ line_title(line.product, line.variant, lang) }}">
                     <button type="button" class="step" data-dir="1" aria-label="הוספה של {{ line_title(line.product, line.variant, lang) }}">+</button>
                   </div>
                   {% if line.variant %}

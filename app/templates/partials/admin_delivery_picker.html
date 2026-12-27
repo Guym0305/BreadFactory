@@ -1,0 +1,105 @@
+{# Multi-select delivery dates for admin reports (not used on Customers). #}
+<form
+  class="admin-filter delivery-picker-form no-print"
+  method="get"
+  action="/admin/reports"
+  data-delivery-picker-form
+  data-picker-empty="{% if lang == 'he' %}בחרו תאריכים{% else %}Choose dates{% endif %}"
+  data-picker-many="{% if lang == 'he' %}תאריכים נבחרו{% else %}dates selected{% endif %}"
+>
+  <input type="hidden" name="lang" value="{{ lang }}">
+  <input type="hidden" name="tab" value="{{ report.tab }}">
+  {% if report.tab == 'products' %}
+    <input type="hidden" name="sort" value="{{ report.sort }}">
+    {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
+  {% endif %}
+
+  <div class="delivery-picker" data-delivery-picker>
+    <label class="delivery-picker-label">
+      <span>{% if lang == 'he' %}תאריכי משלוח{% else %}Delivery dates{% endif %}</span>
+    </label>
+    <button
+      type="button"
+      class="delivery-picker-toggle"
+      data-picker-toggle
+      aria-expanded="false"
+      aria-haspopup="listbox"
+    >
+      <span data-picker-summary>
+        {% if selected_delivery_days|length == 0 %}
+          {% if lang == 'he' %}בחרו תאריכים{% else %}Choose dates{% endif %}
+        {% elif selected_delivery_days|length == 1 %}
+          {{ selected_delivery_days[0]|delivery_label(lang) }}
+        {% else %}
+          {% if lang == 'he' %}{{ selected_delivery_days|length }} תאריכים נבחרו{% else %}{{ selected_delivery_days|length }} dates selected{% endif %}
+        {% endif %}
+      </span>
+    </button>
+    <div class="delivery-picker-panel" data-picker-panel hidden role="listbox">
+      {% for day in work_dates %}
+        <label class="delivery-picker-option">
+          <input
+            type="checkbox"
+            name="date"
+            value="{{ day.isoformat() }}"
+            {% if day in selected_delivery_days %}checked{% endif %}
+            data-picker-option
+          >
+          <span class="delivery-picker-check" aria-hidden="true"></span>
+          <span class="delivery-picker-text">{{ day|delivery_label(lang) }}</span>
+        </label>
+      {% endfor %}
+    </div>
+    <button class="pay-button print-list" type="submit">{% if lang == 'he' %}הצגה{% else %}Show{% endif %}</button>
+  </div>
+</form>
+<script>
+  (function () {
+    var form = document.querySelector("[data-delivery-picker-form]");
+    if (!form) return;
+    var root = form.querySelector("[data-delivery-picker]");
+    var toggle = form.querySelector("[data-picker-toggle]");
+    var panel = form.querySelector("[data-picker-panel]");
+    var summary = form.querySelector("[data-picker-summary]");
+    var options = form.querySelectorAll("[data-picker-option]");
+    if (!toggle || !panel || !summary) return;
+
+    var chooseText = form.dataset.pickerEmpty || "Choose dates";
+    var manyWord = form.dataset.pickerMany || "dates selected";
+
+    function labelFor(input) {
+      var row = input.closest(".delivery-picker-option");
+      var text = row ? row.querySelector(".delivery-picker-text") : null;
+      return text ? text.textContent.trim() : "";
+    }
+
+    function refreshSummary() {
+      var checked = Array.from(options).filter(function (el) { return el.checked; });
+      if (checked.length === 0) {
+        summary.textContent = chooseText;
+      } else if (checked.length === 1) {
+        summary.textContent = labelFor(checked[0]);
+      } else {
+        summary.textContent = checked.length + " " + manyWord;
+      }
+    }
+
+    toggle.addEventListener("click", function () {
+      var open = panel.hidden;
+      panel.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+
+    options.forEach(function (input) {
+      input.addEventListener("change", refreshSummary);
+    });
+
+    document.addEventListener("click", function (event) {
+      if (panel.hidden || !root) return;
+      if (!root.contains(event.target)) {
+        panel.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  })();
+</script>

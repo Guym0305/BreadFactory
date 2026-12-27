@@ -334,6 +334,14 @@ def delivery_orders(db: Session, delivery: date) -> list[Order]:
     return list_orders(db, delivery=delivery, limit=500)
 
 
+def delivery_orders_for_days(db: Session, days: list[date]) -> list[Order]:
+    by_id: dict[int, Order] = {}
+    for day in days:
+        for order in delivery_orders(db, day):
+            by_id[order.id] = order
+    return list(by_id.values())
+
+
 # Route order for the printed Friday sheet. Pickup points fold into the same town.
 _PRINT_CITY_IDS = (
     "mevaseret-zion",

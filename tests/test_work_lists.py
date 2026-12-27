@@ -27,6 +27,7 @@ get_settings.cache_clear()
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services.slots import cycle_for
 
 
 def expect(condition: bool, message: str) -> None:
@@ -42,21 +43,22 @@ def main() -> None:
             follow_redirects=False,
         )
         expect(login.status_code == 303, "admin login failed")
-        bake = client.get("/admin/reports?lang=he&tab=bake", follow_redirects=True)
+        coming = cycle_for("coming")[1].isoformat()
+        bake = client.get(f"/admin/reports?lang=he&tab=bake&date={coming}", follow_redirects=True)
         expect(bake.status_code == 200, "baking list missing")
         expect("רשימה לאפייה" in bake.text, "baking heading missing")
         expect("טמפרטורת החדר" not in bake.text, "baking list should not say room temperature")
         expect(bake.text.count("חזרה לניהול") >= 2, "back link should be at the top and the bottom")
         expect("קריית ענבים" not in bake.text or "רשימה לאפייה" in bake.text, "baking list should not be a customer sheet")
-        bags = client.get("/admin/reports?lang=he&tab=bags", follow_redirects=True)
+        bags = client.get(f"/admin/reports?lang=he&tab=bags&date={coming}", follow_redirects=True)
         expect(bags.status_code == 200 and "רשימה להרכבת שקיות" in bags.text, "bag list missing")
         expect("טמפרטורת החדר" not in bags.text, "bag list should not say room temperature")
         expect("סימון שהשקית הורכבה" not in bags.text, "bag mark should be an empty square")
-        if "אין הזמנות לתאריך המשלוח הזה." not in bags.text:
+        if "אין הזמנות בתאריכים שנבחרו" not in bags.text:
             expect("mark-box" in bags.text, "bag list should show an empty square")
-        route = client.get("/admin/reports?lang=he&tab=route", follow_redirects=True)
+        route = client.get(f"/admin/reports?lang=he&tab=route&date={coming}", follow_redirects=True)
         expect(route.status_code == 200 and "רשימה למשלוחים" in route.text, "delivery list missing")
-        if "אין הזמנות לתאריך המשלוח הזה." not in route.text:
+        if "אין הזמנות בתאריכים שנבחרו" not in route.text:
             expect("route-sheet" in route.text, "delivery list should be one row per person")
         expect("סימון משלוח שהושלם" not in route.text, "delivery mark should be an empty square")
         old = client.get("/admin/delivery-list?lang=he")

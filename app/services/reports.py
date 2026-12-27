@@ -155,15 +155,7 @@ def build_report(
         "today": current,
     }
     if chosen_tab == "customers":
-        report["needs_dates"] = chosen_preset == "custom" and (range_start is None or range_end is None)
-        period = (
-            [order for order in orders if _eligible(order, current, range_start, range_end)]
-            if range_start is not None and range_end is not None
-            else []
-        )
         report["customers"] = _customers(orders, current, chosen_who)
-        report["revenue"] = _revenue(period)
-        report["products"] = _products(period, lang, chosen_sort)
         return report
     day_set = set(delivery_days or [])
     if not day_set:

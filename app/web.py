@@ -17,6 +17,7 @@ from app.services.admin import (
     bake_groups,
     delivery_dates,
     delivery_orders,
+    delivery_orders_for_days,
     delivery_run,
     delivery_sheet,
     packing_totals,
@@ -89,6 +90,7 @@ from app.services.slots import (
     list_slots,
     missed_deadline_notice,
     ordering_closed,
+    max_units_for_product,
     reserved_product_quantities,
     reserved_quantities,
     set_bake_capacity,
@@ -222,46 +224,38 @@ def _active_products(db: Session, product_ids: list[int]) -> dict[int, Product]:
     }
 
 
-def _line_caps(db: Session, slot, quantities: dict[int, int], products: dict[int, Product]) -> dict[int, int]:
-    if slot is None:
-        return {product_id: quantity for product_id, quantity in quantities.items()}
-    taken = reserved_product_quantities(db, slot.date)
-    counted = sum(
-        quantity
-        for product_id, quantity in quantities.items()
-        if (product := products.get(product_id)) is not None and product.counts_toward_capacity
-    )
-    spare = max(slot.remaining - counted, 0)
+def _line_caps(
+    db: Session,
+    day: date | None,
+    quantities: dict[int, int],
+    products: dict[int, Product],
+) -> dict[int, int]:
+    if day is None:
+        return {}
     caps: dict[int, int] = {}
-    for product_id, quantity in quantities.items():
+    for product_id in quantities:
         product = products.get(product_id)
         if product is None:
             continue
-        cap = quantity + spare if product.counts_toward_capacity else 99
-        if product.delivery_limit is not None:
-            cap = min(cap, max(product.delivery_limit - taken.get(product_id, 0), 0))
-        caps[product_id] = max(cap, 0)
+        caps[product_id] = max_units_for_product(db, day, product, quantities, products_by_id=products)
     return caps
 
 
 def _product_rooms(db: Session, products: list[Product], cart_quantities: dict[int, int], slot, day: date | None):
     rooms: dict[int, int] = {}
-    if slot is None or day is None:
+    if day is None:
         return rooms, False
-    taken = reserved_product_quantities(db, day)
     by_id = {product.id: product for product in products}
     cart_counted = sum(
         quantity
         for product_id, quantity in cart_quantities.items()
         if (product := by_id.get(product_id)) is not None and product.counts_toward_capacity
     )
-    spare = max(slot.remaining - cart_counted, 0)
+    spare = max((slot.remaining - cart_counted), 0) if slot is not None else 0
     for product in products:
-        cap = spare if product.counts_toward_capacity else 99
-        if product.delivery_limit is not None:
-            already = taken.get(product.id, 0) + cart_quantities.get(product.id, 0)
-            cap = min(cap, max(product.delivery_limit - already, 0))
-        rooms[product.id] = max(cap, 0)
+        max_total = max_units_for_product(db, day, product, cart_quantities, products_by_id=by_id)
+        current = cart_quantities.get(product.id, 0)
+        rooms[product.id] = max(max_total - current, 0)
     return rooms, spare == 0 and cart_counted > 0
 
 
@@ -364,7 +358,7 @@ def _render_cart(
             slot = choice["slot"]
             week = "next" if choice["key"] == "next" else "coming"
             break
-    line_caps = _line_caps(db, slot, quantities, products)
+    line_caps = _line_caps(db, selected, quantities, products)
     version_order = {"": 0, "regular": 1, "vegan": 2}
     lines = []
     for (product_id, variant), quantity in sorted(
@@ -374,14 +368,16 @@ def _render_cart(
         product = products.get(product_id)
         if product is None or quantity <= 0:
             continue
-        product_cap = line_caps.get(product_id, quantity)
-        shared_spare = max(product_cap - quantities.get(product_id, quantity), 0)
+        max_total = line_caps.get(product_id, 0)
+        cart_total = quantities.get(product_id, quantity)
+        shared_spare = max(max_total - cart_total, 0)
         lines.append(
             {
                 "product": product,
                 "quantity": quantity,
                 "variant": variant,
-                "max_quantity": quantity + shared_spare,
+                "max_quantity": max(quantity + shared_spare, quantity),
+                "max_total": max_total,
             }
         )
     if user is not None and user.customer is not None:
@@ -1373,7 +1369,7 @@ def _delivery_day_list(raw_values: list[str]) -> list[date]:
     return sorted(days)
 
 
-def _sales_report_href(lang: str, tab: str, days: list[date], **extra: str) -> str:
+def _report_delivery_href(lang: str, tab: str, days: list[date], **extra: str) -> str:
     pairs: list[tuple[str, str]] = [("lang", lang), ("tab", tab)]
     for day in days:
         pairs.append(("date", day.isoformat()))
@@ -1383,34 +1379,28 @@ def _sales_report_href(lang: str, tab: str, days: list[date], **extra: str) -> s
     return "/admin/reports?" + urlencode(pairs)
 
 
-def _customer_report_href(lang: str, report: dict, **extra: str) -> str:
-    params = {"lang": lang, "tab": "customers", "range": report["preset"]}
-    if report["preset"] == "custom" and report["start"] and report["end"]:
-        params["start"] = report["start"].isoformat()
-        params["end"] = report["end"].isoformat()
+def _customer_report_href(lang: str, **extra: str) -> str:
+    params = {"lang": lang, "tab": "customers"}
     for key, value in extra.items():
         if value:
             params[key] = value
     return "/admin/reports?" + urlencode(params)
 
 
-def _report_nav(
-    lang: str,
-    report_tab: str,
-    *,
-    work_date: date | None = None,
-    sales_dates: list[date] | None = None,
-) -> dict:
+def _report_nav(lang: str, delivery_days: list[date] | None = None) -> dict:
     coming = cycle_for("coming")[1]
-    sales = sales_dates if sales_dates is not None else [coming]
-    work = work_date or coming
+    days = delivery_days if delivery_days else [coming]
+
+    def tab_href(tab: str) -> str:
+        return _report_delivery_href(lang, tab, days)
+
     return {
         "href_orders": f"/admin/orders?lang={lang}",
-        "href_bake": _work_href(lang, "bake", work),
-        "href_bags": _work_href(lang, "bags", work),
-        "href_route": _work_href(lang, "route", work),
-        "href_revenue": _sales_report_href(lang, "revenue", sales),
-        "href_products": _sales_report_href(lang, "products", sales),
+        "href_bake": tab_href("bake"),
+        "href_bags": tab_href("bags"),
+        "href_route": tab_href("route"),
+        "href_revenue": tab_href("revenue"),
+        "href_products": tab_href("products"),
         "href_customers": f"/admin/reports?lang={lang}&tab=customers",
     }
 
@@ -1420,10 +1410,7 @@ def admin_reports(
     request: Request,
     db: Session = Depends(get_db),
     tab: str = "menu",
-    range_preset: str = Query(default="month", alias="range"),
     delivery_day: list[str] = Query(default=[], alias="date"),
-    start: str | None = None,
-    end: str | None = None,
     sort: str = "qty",
     product: str | None = None,
     who: str = "all",
@@ -1433,11 +1420,11 @@ def admin_reports(
     if redirect is not None:
         return redirect
     lang = get_lang()
-    if tab in {"bake", "bags", "route"}:
-        return _work_list_page(request, db, user, tab, request.query_params.get("date"))
     delivery_days = _delivery_day_list(delivery_day)
+    if tab in {"bake", "bags", "route"}:
+        return _work_list_page(request, db, user, tab, delivery_days)
     if tab == "menu":
-        nav = _report_nav(lang, "menu")
+        nav = _report_nav(lang, delivery_days or None)
         return render(
             request,
             "admin_reports.html",
@@ -1446,6 +1433,7 @@ def admin_reports(
                 "lang": lang,
                 "work_dates": delivery_dates(db),
                 "report": {"tab": "menu"},
+                "selected_delivery_days": delivery_days,
                 **nav,
             },
         )
@@ -1453,37 +1441,39 @@ def admin_reports(
     report = build_report(
         db,
         tab=tab,
-        preset=range_preset,
-        start=_parse_date(start),
-        end=_parse_date(end),
+        preset="month",
+        start=None,
+        end=None,
         sort=sort,
         product_id=product_id,
         who=who,
         lang=lang,
         delivery_days=delivery_days if tab in {"revenue", "products"} else None,
     )
-    nav = _report_nav(lang, report["tab"], sales_dates=report.get("delivery_days") or delivery_days)
+    nav = _report_nav(lang, delivery_days or report.get("delivery_days") or None)
+    selected = report.get("delivery_days", delivery_days) if tab in {"revenue", "products"} else delivery_days
     context = {
         "current_user": user,
         "lang": lang,
         "report": report,
         "work_dates": delivery_dates(db),
+        "selected_delivery_days": selected,
         **nav,
     }
     if tab == "customers":
         context.update(
             {
-                "href_who_all": _customer_report_href(lang, report, who="all"),
-                "href_who_regular": _customer_report_href(lang, report, who="regular"),
-                "href_who_lapsed": _customer_report_href(lang, report, who="lapsed"),
+                "href_who_all": _customer_report_href(lang, who="all"),
+                "href_who_regular": _customer_report_href(lang, who="regular"),
+                "href_who_lapsed": _customer_report_href(lang, who="lapsed"),
             }
         )
     elif tab in {"revenue", "products"}:
         days = report.get("delivery_days") or []
         context.update(
             {
-                "href_sort_qty": _sales_report_href(lang, "products", days, sort="qty", product=str(product_id or "")),
-                "href_sort_revenue": _sales_report_href(
+                "href_sort_qty": _report_delivery_href(lang, "products", days, sort="qty", product=str(product_id or "")),
+                "href_sort_revenue": _report_delivery_href(
                     lang, "products", days, sort="revenue", product=str(product_id or "")
                 ),
             }
@@ -1491,28 +1481,21 @@ def admin_reports(
     return render(request, "admin_reports.html", context)
 
 
-def _work_href(lang: str, tab: str, day: date | None) -> str:
-    params = {"lang": lang, "tab": tab}
-    if day is not None:
-        params["date"] = day.isoformat()
-    return "/admin/reports?" + urlencode(params)
-
-
-def _work_list_page(request: Request, db: Session, user, tab: str, delivery_date: str | None):
+def _work_list_page(request: Request, db: Session, user, tab: str, delivery_days: list[date]):
     lang = get_lang()
-    selected = _parse_date(delivery_date) or cycle_for("coming")[1]
-    orders = delivery_orders(db, selected)
+    needs_delivery_dates = not delivery_days
+    orders = delivery_orders_for_days(db, delivery_days) if delivery_days else []
     totals = packing_totals(orders, lang)
     groups = bag_groups(orders, lang) if tab == "bags" else delivery_run(orders, lang) if tab == "route" else []
-    nav = _report_nav(lang, tab, work_date=selected)
+    nav = _report_nav(lang, delivery_days or None)
     return render(
         request,
         "admin_reports.html",
         {
             "current_user": user,
             "lang": lang,
-            "report": {"tab": tab},
-            "work_date": selected,
+            "report": {"tab": tab, "needs_delivery_dates": needs_delivery_dates},
+            "selected_delivery_days": delivery_days,
             "work_dates": delivery_dates(db),
             "bake_groups": bake_groups(totals),
             "piece_count": sum(row["quantity"] for row in totals),
@@ -1538,8 +1521,8 @@ async def admin_mark_work(request: Request, db: Session = Depends(get_db)):
         set_work_flag(db, order_id, field, str(form.get("done") or "") == "1")
     except (CheckoutError, ValueError):
         tab = "bags"
-    day = _parse_date(str(form.get("date") or ""))
-    return RedirectResponse(_work_href(get_lang(), tab, day), status_code=303)
+    days = _delivery_day_list([str(value) for value in form.getlist("date")])
+    return RedirectResponse(_report_delivery_href(get_lang(), tab, days), status_code=303)
 
 
 @router.get("/admin/delivery-list")
@@ -1553,7 +1536,8 @@ def admin_delivery_list(
     if redirect is not None:
         return redirect
     selected = _parse_date(delivery_date)
-    return RedirectResponse(_work_href(get_lang(), "route", selected), status_code=303)
+    days = [selected] if selected is not None else []
+    return RedirectResponse(_report_delivery_href(get_lang(), "route", days), status_code=303)
 
 
 def _admin_delivery_doc_context(db: Session, selected: date, *, error: str | None = None, refreshed: bool = False) -> dict:
@@ -1699,7 +1683,8 @@ def admin_packing_list(
     if redirect is not None:
         return redirect
     selected = _parse_date(delivery_date)
-    return RedirectResponse(_work_href(get_lang(), "bake", selected), status_code=303)
+    days = [selected] if selected is not None else []
+    return RedirectResponse(_report_delivery_href(get_lang(), "bake", days), status_code=303)
 
 
 @router.get("/cart")

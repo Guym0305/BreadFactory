@@ -112,7 +112,7 @@
                 <p class="sold-out">נגמר המלאי</p>
               </div>
             {% elif add_room > 0 %}
-              <form class="add-cart" action="/cart/add" method="post" data-remaining="{{ add_room }}">
+              <form class="add-cart" action="/cart/add" method="post" data-remaining="{{ add_room }}" data-limit-message="ניתן להזמין עד {n} יחידות מהפריט הזה למשלוח הזה.">
                 <input type="hidden" name="lang" value="he">
                 <input type="hidden" name="delivery_date" value="{{ slot.date }}">
                 <input type="hidden" name="product_id" value="{{ product.id }}">

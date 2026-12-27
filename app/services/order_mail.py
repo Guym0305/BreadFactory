@@ -1,7 +1,7 @@
-"""Email the bakery when a customer places an order.
+"""Email the bakery and the customer when an order is placed.
 
-Skipped when ORDER_NOTIFY_EMAIL or SMTP is unset. A send failure is logged
-and does not undo the order.
+Skipped when outbound mail is not configured. A send failure is logged and
+does not undo the order.
 """
 
 from __future__ import annotations
@@ -17,9 +17,10 @@ from sqlalchemy.orm import joinedload
 
 from app.config import Settings, get_settings
 from app.database import SessionLocal
-from app.services.google_drive import google_credentials
 from app.i18n import set_lang
 from app.models.bakery import Order, OrderItem
+from app.services.auth import PLACEHOLDER_EMAIL_SUFFIX
+from app.services.google_drive import google_credentials
 from app.services.variants import line_title
 from app.templating import delivery_label, money, payment_label
 
@@ -31,67 +32,139 @@ _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="order-mail")
 def order_mail_status() -> str:
     """Human-readable reason mail is on/off (no secrets). For startup logs."""
     settings = get_settings()
+    if settings.google_oauth_configured and settings.order_mail_prefer_gmail_api:
+        via = "Gmail API (OAuth)"
+    elif settings.outbound_mail_enabled:
+        via = settings.smtp_host.strip() or "SMTP"
+    else:
+        via = None
+
+    parts: list[str] = []
     if settings.order_mail_enabled:
-        if settings.google_oauth_configured and settings.order_mail_prefer_gmail_api:
-            via = "Gmail API (OAuth)"
-        else:
-            via = settings.smtp_host.strip() or "SMTP"
-        return f"on → {settings.order_notify_email.strip()} via {via}"
+        parts.append(f"bakery → {settings.order_notify_email.strip()}")
+    if settings.outbound_mail_enabled:
+        parts.append("customer confirmations on")
+    if parts and via:
+        return "on (" + "; ".join(parts) + f") via {via}"
     missing: list[str] = []
-    if not settings.order_notify_email.strip():
-        missing.append("ORDER_NOTIFY_EMAIL")
-    if not settings.google_oauth_configured and not settings.smtp_host.strip():
-        missing.append("SMTP_HOST or Google OAuth")
-    if not (settings.smtp_from.strip() or settings.smtp_username.strip()):
-        missing.append("SMTP_FROM or SMTP_USERNAME")
-    if not settings.smtp_password.strip():
-        missing.append("SMTP_PASSWORD")
+    if not settings.outbound_mail_enabled:
+        if not settings.google_oauth_configured and not settings.smtp_host.strip():
+            missing.append("SMTP_HOST or Google OAuth")
+        if not (settings.smtp_from.strip() or settings.smtp_username.strip()):
+            missing.append("SMTP_FROM or SMTP_USERNAME")
+        if not settings.smtp_password.strip():
+            missing.append("SMTP_PASSWORD")
+    elif not settings.order_notify_email.strip():
+        missing.append("ORDER_NOTIFY_EMAIL (bakery only; customer mail still works)")
     if missing:
         return "off (missing: " + ", ".join(missing) + ")"
     return "off"
 
 
-def schedule_order_email(order_id: int) -> None:
-    """Queue a notice for one saved order (no-op until mail is configured)."""
+def schedule_order_email(order_id: int, *, lang: str = "he") -> None:
+    """Queue bakery and customer notices for one saved order."""
     settings = get_settings()
-    if not settings.order_mail_enabled:
+    notify_bakery = settings.order_mail_enabled
+    notify_customer = settings.outbound_mail_enabled
+    if not notify_bakery and not notify_customer:
         logger.warning("Order email skipped for order id %s: %s", order_id, order_mail_status())
         return
-    logger.info("Order email queued for order id %s (%s)", order_id, order_mail_status())
-    _executor.submit(_send_safe, order_id)
+    logger.info(
+        "Order email queued for order id %s (bakery=%s customer=%s, %s)",
+        order_id,
+        notify_bakery,
+        notify_customer,
+        order_mail_status(),
+    )
+    _executor.submit(_send_safe, order_id, lang)
 
 
-def _send_safe(order_id: int) -> None:
+def _send_safe(order_id: int, lang: str) -> None:
     try:
-        send_order_email(order_id)
+        send_order_emails(order_id, lang=lang)
     except Exception:
         logger.exception("Order email failed for order id %s", order_id)
 
 
-def send_order_email(order_id: int) -> None:
-    settings = get_settings()
-    if not settings.order_mail_enabled:
-        return
+def _load_order(order_id: int) -> Order | None:
     db = SessionLocal()
     try:
-        order = (
+        return (
             db.query(Order)
             .options(joinedload(Order.customer), joinedload(Order.items).joinedload(OrderItem.product))
             .filter(Order.id == order_id)
             .one_or_none()
         )
-        if order is None:
-            logger.warning("Order email skipped: order id %s was not found", order_id)
-            return
-        message = compose_order_email(order, settings)
-        order_number = order.order_number
     finally:
         db.close()
+
+
+def send_order_emails(order_id: int, *, lang: str = "he") -> None:
+    settings = get_settings()
+    order = _load_order(order_id)
+    if order is None:
+        logger.warning("Order email skipped: order id %s was not found", order_id)
+        return
+    order_number = order.order_number
+    messages: list[EmailMessage] = []
+    if settings.order_mail_enabled:
+        messages.append(compose_bakery_order_email(order, settings))
+    customer_to = _customer_recipient(order)
+    if settings.outbound_mail_enabled and customer_to:
+        messages.append(compose_customer_order_email(order, settings, lang=lang, to=customer_to))
+    elif settings.outbound_mail_enabled and not customer_to:
+        logger.info("Customer order email skipped for %s: no valid recipient", order_number)
+    for message in messages:
+        _deliver(message, settings)
+    if messages:
+        logger.info("Order email sent for %s (%s message(s))", order_number, len(messages))
+
+
+def send_order_email(order_id: int) -> None:
+    """Back-compat: bakery notice only."""
+    settings = get_settings()
+    if not settings.order_mail_enabled:
+        return
+    order = _load_order(order_id)
+    if order is None:
+        logger.warning("Order email skipped: order id %s was not found", order_id)
+        return
+    message = compose_bakery_order_email(order, settings)
     _deliver(message, settings)
-    logger.info("Order email sent for %s", order_number)
+    logger.info("Order email sent for %s", order.order_number)
 
 
-def compose_order_email(order: Order, settings: Settings) -> EmailMessage:
+def _customer_recipient(order: Order) -> str | None:
+    customer = order.customer
+    if customer is None:
+        return None
+    email = (customer.email or "").strip()
+    if not email or email.lower().endswith(PLACEHOLDER_EMAIL_SUFFIX):
+        return None
+    return email
+
+
+def _email_envelope(
+    settings: Settings,
+    *,
+    to: str,
+    subject: str,
+    body: str,
+    reply_to: str | None = None,
+) -> EmailMessage:
+    sender = settings.smtp_from.strip() or settings.smtp_username.strip()
+    display = settings.order_mail_from_name.strip() or "Lehem Bahar"
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = formataddr((display, sender))
+    message["To"] = to.strip()
+    if reply_to or sender:
+        message["Reply-To"] = (reply_to or sender).strip()
+    message.set_content(body, charset="utf-8")
+    return message
+
+
+def compose_bakery_order_email(order: Order, settings: Settings) -> EmailMessage:
     set_lang("he")
     customer = order.customer
     lines = ["הזמנה חדשה נכנסה לאתר.", ""]
@@ -122,15 +195,79 @@ def compose_order_email(order: Order, settings: Settings) -> EmailMessage:
     lines.append(f"לצפייה: {base}/admin/orders/{order.id}?lang=he")
 
     sender = settings.smtp_from.strip() or settings.smtp_username.strip()
-    message = EmailMessage()
-    message["Subject"] = f"הזמנה חדשה {order.order_number}"
-    display = settings.order_mail_from_name.strip() or "Lehem Bahar"
-    message["From"] = formataddr((display, sender))
-    message["To"] = settings.order_notify_email.strip()
-    if sender:
-        message["Reply-To"] = sender
-    message.set_content("\n".join(lines), charset="utf-8")
-    return message
+    return _email_envelope(
+        settings,
+        to=settings.order_notify_email.strip(),
+        subject=f"הזמנה חדשה {order.order_number}",
+        body="\n".join(lines),
+        reply_to=sender or None,
+    )
+
+
+def compose_customer_order_email(
+    order: Order,
+    settings: Settings,
+    *,
+    lang: str,
+    to: str,
+) -> EmailMessage:
+    lang = "he" if lang == "he" else "en"
+    set_lang(lang)
+    customer = order.customer
+    name = customer.full_name if customer is not None else ""
+    if lang == "he":
+        lines = [f"שלום {name},", "", "קיבלנו את ההזמנה שלך. פרטים:"]
+        subject = f"אישור הזמנה {order.order_number} — לחם בהר"
+    else:
+        lines = [f"Hello {name},", "", "We received your order. Details:"]
+        subject = f"Order confirmation {order.order_number} — Lehem Bahar"
+
+    lines.append("")
+    lines.append(f"{'מספר הזמנה' if lang == 'he' else 'Order number'}: {order.order_number}")
+    lines.append(
+        f"{'משלוח' if lang == 'he' else 'Delivery'}: {delivery_label(order.delivery_date, lang)}"
+    )
+    if customer is not None:
+        lines.append(f"{'כתובת' if lang == 'he' else 'Address'}: {customer.address}")
+        if (order.alt_phone or "").strip():
+            label = "טלפון נוסף" if lang == "he" else "Additional phone"
+            lines.append(f"{label}: {order.alt_phone.strip()}")
+    paid = payment_label(order.payment_method, order.payment_other)
+    if paid:
+        lines.append(f"{'תשלום' if lang == 'he' else 'Payment'}: {paid}")
+    if (order.notes or "").strip():
+        lines.append(f"{'הערות' if lang == 'he' else 'Notes'}: {order.notes.strip()}")
+    lines.append("")
+    lines.append("מה הוזמן" if lang == "he" else "Your order")
+    for item in order.items:
+        title = line_title(item.product, item.variant, lang)
+        line_total = money(item.quantity * item.unit_price)
+        lines.append(f"{title} × {item.quantity} — {line_total}")
+    lines.append("")
+    lines.append(f"{'סה״כ' if lang == 'he' else 'Total'}: {money(order.total_amount)}")
+    base = settings.public_base_url.rstrip("/")
+    lines.append("")
+    if lang == "he":
+        lines.append(f"לצפייה בהזמנות שלך: {base}/orders?lang=he")
+        lines.append("")
+        lines.append("תודה שבחרתם בלחם בהר.")
+    else:
+        lines.append(f"View your orders: {base}/orders?lang=en")
+        lines.append("")
+        lines.append("Thank you for ordering from Lehem Bahar.")
+
+    bakery_inbox = settings.order_notify_email.strip()
+    return _email_envelope(
+        settings,
+        to=to,
+        subject=subject,
+        body="\n".join(lines),
+        reply_to=bakery_inbox or None,
+    )
+
+
+# Back-compat alias for tests
+compose_order_email = compose_bakery_order_email
 
 
 def _deliver(message: EmailMessage, settings: Settings) -> None:

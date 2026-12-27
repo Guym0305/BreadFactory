@@ -21,7 +21,12 @@ from app.config import Settings, get_settings
 
 get_settings.cache_clear()
 
-from app.services.order_mail import compose_order_email, schedule_order_email
+from app.services.order_mail import (
+    compose_bakery_order_email,
+    compose_customer_order_email,
+    compose_order_email,
+    schedule_order_email,
+)
 
 
 def expect(condition: bool, message: str) -> None:
@@ -75,6 +80,33 @@ def main() -> None:
     expect("₪60" in body, "total missing")
     expect("ליד הדלת" in body, "notes missing")
     expect("/admin/orders/7?lang=he" in body, "admin link missing")
+
+    customer_he = compose_customer_order_email(
+        sample_order(),
+        settings,
+        lang="he",
+        to="noa@example.com",
+    )
+    customer_body = customer_he.get_content()
+    expect(customer_he["To"] == "noa@example.com", customer_he["To"])
+    expect("אישור הזמנה BAKE-20261218-123" in customer_he["Subject"], customer_he["Subject"])
+    expect(customer_he["Reply-To"] == "bakery@example.com", "customer reply goes to bakery inbox")
+    expect("שלום נועה לוי" in customer_body, "Hebrew greeting missing")
+    expect("לחם מחמצת × 2" in customer_body, "Hebrew product line missing")
+    expect("/orders?lang=he" in customer_body, "Hebrew orders link missing")
+
+    customer_en = compose_customer_order_email(
+        sample_order(),
+        settings,
+        lang="en",
+        to="noa@example.com",
+    )
+    en_body = customer_en.get_content()
+    expect("Order confirmation BAKE-20261218-123" in customer_en["Subject"], customer_en["Subject"])
+    expect("Hello נועה לוי" in en_body, "English greeting missing")
+    expect("/orders?lang=en" in en_body, "English orders link missing")
+
+    expect(compose_bakery_order_email is compose_order_email, "compose_order_email alias")
     print("order mail ok")
 
 

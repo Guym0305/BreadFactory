@@ -13,43 +13,16 @@
     {% if report.tab == 'menu' %}
       <p class="admin-muted">בחרו דוח או רשימה מהרשימה למעלה.</p>
     {% elif report.tab in ['bake', 'bags', 'route'] %}
+      {% include "partials/admin_delivery_picker.html" %}
       {% include "he/admin_work_lists.html" %}
     {% elif report.tab == 'customers' %}
-      <form class="admin-filter report-range" method="get" action="/admin/reports">
-        <input type="hidden" name="lang" value="he">
-        <input type="hidden" name="tab" value="customers">
-        <input type="hidden" name="who" value="{{ report.who }}">
-        <label>
-          <span>טווח</span>
-          <select name="range" data-report-range>
-            <option value="week" {% if report.preset == 'week' %}selected{% endif %}>השבוע</option>
-            <option value="last" {% if report.preset == 'last' %}selected{% endif %}>שבוע שעבר</option>
-            <option value="month" {% if report.preset == 'month' %}selected{% endif %}>החודש</option>
-            <option value="prev" {% if report.preset == 'prev' %}selected{% endif %}>חודש קודם</option>
-            <option value="custom" {% if report.preset == 'custom' %}selected{% endif %}>טווח מותאם</option>
-          </select>
-        </label>
-        <div class="report-custom" data-report-custom {% if report.preset != 'custom' %}hidden{% endif %}>
-          <label>
-            <span>מתאריך</span>
-            <input type="date" name="start" value="{{ report.start.isoformat() if report.start else '' }}">
-          </label>
-          <label>
-            <span>עד תאריך</span>
-            <input type="date" name="end" value="{{ report.end.isoformat() if report.end else '' }}">
-          </label>
-        </div>
-        <button class="pay-button print-list" type="submit">הצגה</button>
-      </form>
       <p class="admin-muted">לפי הזמנות שלא בוטלו ושתאריך המשלוח שלהן כבר הגיע. אורחים מקובצים לפי טלפון.</p>
       <nav class="report-tabs" aria-label="סינון לקוחות">
         <a href="{{ href_who_all }}" {% if report.who == 'all' %}aria-current="page"{% endif %}>כל הלקוחות</a>
         <a href="{{ href_who_regular }}" {% if report.who == 'regular' %}aria-current="page"{% endif %}>לקוחות קבועים</a>
         <a href="{{ href_who_lapsed }}" {% if report.who == 'lapsed' %}aria-current="page"{% endif %}>קבוע · מעל חודשיים ללא הזמנה</a>
       </nav>
-      {% if report.needs_dates %}
-        <p>בחרו תאריך התחלה וסיום.</p>
-      {% elif report.customers %}
+      {% if report.customers %}
         <div class="admin-table-wrap">
           <table class="admin-table">
             <thead>
@@ -84,26 +57,7 @@
         <p>אין לקוחות מתאימים.</p>
       {% endif %}
     {% else %}
-      <form class="admin-filter report-range" method="get" action="/admin/reports">
-        <input type="hidden" name="lang" value="he">
-        <input type="hidden" name="tab" value="{{ report.tab }}">
-        {% if report.tab == 'products' %}
-          <input type="hidden" name="sort" value="{{ report.sort }}">
-          {% if report.product_id %}<input type="hidden" name="product" value="{{ report.product_id }}">{% endif %}
-        {% endif %}
-        <fieldset>
-          <legend>תאריכי משלוח (ניתן לבחור יותר מאחד)</legend>
-          <div class="report-delivery-dates">
-            {% for day in work_dates %}
-              <label>
-                <input type="checkbox" name="date" value="{{ day.isoformat() }}" {% if day in report.delivery_days %}checked{% endif %}>
-                {{ day|delivery_label(lang) }}
-              </label>
-            {% endfor %}
-          </div>
-        </fieldset>
-        <button class="pay-button print-list" type="submit">הצגה</button>
-      </form>
+      {% include "partials/admin_delivery_picker.html" %}
       <p class="admin-muted">הזמנות שלא בוטלו לתאריכי המשלוח שנבחרו. הכנסות לפי הסכום שנשמר בהזמנה.</p>
 
       {% if report.needs_delivery_dates %}
@@ -228,14 +182,4 @@
 
     <p class="no-print"><a class="pay-button" href="/admin?lang=he">חזרה לניהול</a></p>
   </section>
-  <script>
-    (function () {
-      var select = document.querySelector("[data-report-range]");
-      var custom = document.querySelector("[data-report-custom]");
-      if (!select || !custom) return;
-      select.addEventListener("change", function () {
-        custom.hidden = select.value !== "custom";
-      });
-    })();
-  </script>
 {% endblock %}

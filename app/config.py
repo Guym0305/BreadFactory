@@ -90,9 +90,8 @@ class Settings(BaseSettings):
         )
 
     @property
-    def order_mail_enabled(self) -> bool:
-        if not self.order_notify_email.strip():
-            return False
+    def outbound_mail_enabled(self) -> bool:
+        """SMTP or Gmail API configured enough to send mail."""
         if self.google_oauth_configured and self.order_mail_prefer_gmail_api:
             return True
         return bool(
@@ -100,6 +99,10 @@ class Settings(BaseSettings):
             and (self.smtp_from.strip() or self.smtp_username.strip())
             and self.smtp_password.strip()
         )
+
+    @property
+    def order_mail_enabled(self) -> bool:
+        return bool(self.order_notify_email.strip() and self.outbound_mail_enabled)
 
     @property
     def google_docs_backup_enabled(self) -> bool:

@@ -118,11 +118,12 @@ def create_checkout(db: Session, data: CheckoutIn, user: User | None = None) -> 
     db.commit()
     db.refresh(order)
     db.refresh(customer)
+    from app.i18n import get_lang
     from app.services.delivery_doc_backup import schedule_delivery_doc_sync
     from app.services.order_mail import schedule_order_email
 
     schedule_delivery_doc_sync(order.delivery_date)
-    schedule_order_email(order.id)
+    schedule_order_email(order.id, lang=get_lang())
     return order
 
 
