@@ -24,6 +24,7 @@ os.environ["PUBLIC_BASE_URL"] = "http://127.0.0.1:8000"
 os.environ["SESSION_SECRET"] = "test-session-secret"
 os.environ["ADMIN_USERNAME"] = "Admin"
 os.environ["ADMIN_PASSWORD"] = "bakery-admin-pass"
+os.environ["SMTP_HOST"] = ""  # Test orders must never send real mail.
 
 from app.config import get_settings
 
@@ -848,7 +849,7 @@ def main() -> None:
 
         capacity_saved = client.post(
             "/admin/capacity",
-            data={"lang": "en", "slot_capacity": "2"},
+            data={"lang": "en", "slot_capacity": "2", "report_aging_weeks": "8"},
             follow_redirects=False,
         )
         expect(capacity_saved.status_code == 303, "capacity save failed")
@@ -856,7 +857,7 @@ def main() -> None:
         expect("Weekly capacity updated." in capacity_page.text, "capacity notice missing")
         capacity_bad = client.post(
             "/admin/capacity",
-            data={"lang": "en", "slot_capacity": "lots"},
+            data={"lang": "en", "slot_capacity": "lots", "report_aging_weeks": "8"},
             follow_redirects=False,
         )
         expect(capacity_bad.status_code == 400, "bad capacity was accepted")

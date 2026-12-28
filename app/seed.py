@@ -35,7 +35,7 @@ def sort_catalog(products):
     return sorted(products, key=key)
 
 
-# Stable catalog keys used to upsert Cloud SQL / local products on each boot.
+# Starting catalog for an empty database. Editing it does not change products that already exist.
 SEED_PRODUCTS = [
     {
         "slug": "spelt-100",
@@ -254,78 +254,14 @@ SEED_PRODUCTS = [
     },
 ]
 
-# Legacy stand-in names from earlier seeds (matched on name_en or name).
-LEGACY_PRODUCT_NAMES = {
-    "Country Sourdough",
-    "Seeded Miche",
-    "Olive & Herb",
-    "לחם מחמצת כפרי",
-    "כיכר גרעינים",
-    "זיתים ועשבי תיבול",
-}
-
 
 def seed_products(db: Session) -> None:
-    existing = db.query(Product).all()
-    live = [product for product in existing if not product.is_removed]
-    removed = [product for product in existing if product.is_removed]
-    by_en = {(product.name_en or product.name): product for product in live}
-    by_he = {product.name_he: product for product in live if product.name_he}
-    removed_en = {(product.name_en or product.name) for product in removed}
-    removed_he = {product.name_he for product in removed if product.name_he}
-    active_keys: set[str] = set()
-    fields = (
-        "name",
-        "name_en",
-        "name_he",
-        "description",
-        "description_en",
-        "description_he",
-        "ingredients",
-        "ingredients_en",
-        "ingredients_he",
-        "price",
-        "image_url",
-        "fermentation_hours",
-    )
-
-    for record in SEED_PRODUCTS:
-        payload = {key: record[key] for key in fields}
-        current = by_en.get(record["name_en"]) or by_he.get(record["name_he"])
-        if current is None and (
-            record["name_en"] in removed_en or record["name_he"] in removed_he
-        ):
-            continue
-        if current is None:
-            current = Product(
-                **payload,
-                is_active=True,
-                counts_toward_capacity=record.get("counts_toward_capacity", True),
-                is_frozen=record.get("is_frozen", False),
-                is_chilled=record.get("is_chilled", False),
-                sort_order=CATALOG_ORDER.index(record["name_en"])
-                if record["name_en"] in CATALOG_ORDER
-                else len(CATALOG_ORDER),
-            )
-            db.add(current)
-        else:
-            for key, value in payload.items():
-                # Keep admin/Drive photo choices. Git paths are only a first-boot fallback.
-                if key == "image_url" and (current.image_url or "").strip():
-                    continue
-                setattr(current, key, value)
-            current.is_active = True
-        active_keys.add(record["name_en"])
-        active_keys.add(record["name_he"])
-
-    for product in existing:
-        labels = {product.name, product.name_en, product.name_he}
-        if labels & LEGACY_PRODUCT_NAMES:
-            product.is_active = False
-            continue
-        if (product.name_en or product.name) not in active_keys and (product.name_he or "") not in active_keys:
-            # Keep unknown admin-created products active; only retire known legacy stand-ins above.
-            pass
+    """Fill an empty shop with the starting catalog. After that the admin pages own every product."""
+    if db.query(Product.id).first() is None:
+        for record in SEED_PRODUCTS:
+            values = {key: value for key, value in record.items() if key != "slug"}
+            db.add(Product(**values, is_active=True, sort_order=CATALOG_ORDER.index(record["name_en"])))
+        db.flush()
 
     quinoa = (
         db.query(Product)

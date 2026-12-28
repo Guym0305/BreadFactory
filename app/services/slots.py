@@ -271,6 +271,8 @@ def assert_cart_fits(db: Session, day: date | None, quantities: dict[int, int]) 
         allowed = max_units_for_product(db, slot.date, product, quantities, products_by_id=products)
         if quantity > allowed:
             if allowed <= 0:
+                if product.counts_toward_capacity and slot.remaining <= 0:
+                    raise CheckoutError(t("fully_booked"))
                 raise CheckoutError(t("product_sold_out"))
             if allowed == 1:
                 raise CheckoutError(t("product_one_left"))
